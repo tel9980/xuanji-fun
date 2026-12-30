@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>玄机阁 · 娱乐版</title>
+<meta name="description" content="八字 / 紫微 / 起名 / 择日 / 黄历，纯浏览器本地确定性排盘，仅供娱乐参考">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%231b1a24'/><text x='32' y='45' font-size='38' text-anchor='middle' fill='%23d8b26a'>玄</text></svg>">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="seal">玄</div>
+    <div>
+      <h1>玄机阁 <span class="tag">娱乐版</span></h1>
+      <p class="sub">干支 · 星曜 · 宜忌 · 字库 — 全部在浏览器本地确定性计算，不联网、不上传、不调 AI</p>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="almanac" class="active">今日黄历</button>
+    <button data-tab="bazi">八字排盘</button>
+    <button data-tab="ziwei">紫微斗数</button>
+    <button data-tab="name">起名评估</button>
+    <button data-tab="zeri">择日筛选</button>
+  </nav>
+
+  <main>
+    <!-- 黄历 -->
+    <section class="panel active" id="panel-almanac">
+      <form class="form" data-form="almanac">
+        <label>日期 <input type="date" name="date" id="almanac-date"></label>
+        <button type="submit">查黄历</button>
+        <button type="button" class="ghost" id="almanac-today">回到今天</button>
+      </form>
+      <div class="out" id="out-almanac"></div>
+    </section>
+
+    <!-- 八字 -->
+    <section class="panel" id="panel-bazi">
+      <form class="form" data-form="bazi">
+        <div class="row">
+          <label>出生日期 <input type="date" name="date" id="bazi-date" required></label>
+          <label>小时 <select name="hour"><option value="">未知（只排三柱）</option></select></label>
+          <label>分钟 <input type="number" name="minute" value="0" min="0" max="59"></label>
+        </div>
+        <div class="row">
+          <label>性别 <select name="gender"><option value="male">男</option><option value="female">女</option></select></label>
+          <label>历法 <select name="calendar"><option value="solar">公历</option><option value="lunar">农历</option></select></label>
+          <label class="check"><input type="checkbox" name="isLeapMonth"> 农历闰月</label>
+          <label class="check"><input type="checkbox" name="applyDST" checked> 校正 1986–1991 夏令时</label>
+        </div>
+        <div class="row">
+          <label>出生城市（真太阳时，可选） <select name="city" id="city-select"><option value="">不校正</option></select></label>
+          <button type="submit">排八字</button>
+        </div>
+      </form>
+      <div class="out" id="out-bazi"></div>
+    </section>
+
+    <!-- 紫微 -->
+    <section class="panel" id="panel-ziwei">
+      <form class="form" data-form="ziwei">
+        <div class="row">
+          <label>出生日期 <input type="date" name="date" id="ziwei-date" required></label>
+          <label>小时 <select name="hour" required></select></label>
+          <label>性别 <select name="gender"><option value="male">男</option><option value="female">女</option></select></label>
+        </div>
+        <div class="row">
+          <label>历法 <select name="calendar"><option value="solar">公历</option><option value="lunar">农历</option></select></label>
+          <label class="check"><input type="checkbox" name="isLeapMonth"> 农历闰月</label>
+          <label>出生城市（可选） <select name="city" class="city-select"></select></label>
+          <button type="submit">安紫微盘</button>
+        </div>
+      </form>
+      <div class="out" id="out-ziwei"></div>
+    </section>
+
+    <!-- 起名 -->
+    <section class="panel" id="panel-name">
+      <div class="subtabs">
+        <button class="active" data-sub="nameAssess">评估名字</button>
+        <button data-sub="nameGenerate">按喜用生成候选</button>
+      </div>
+      <form class="form" data-form="nameAssess">
+        <div class="row">
+          <label>姓氏 <input name="surname" placeholder="如：林" maxlength="4"></label>
+          <label>名字（1–2 字） <input name="givenName" placeholder="如：清禾" maxlength="2" required></label>
+          <label class="check"><input type="checkbox" name="withBirth"> 结合生辰评喜用</label>
+        </div>
+        <div class="row birth-extra">
+          <label>出生日期 <input type="date" name="date"></label>
+          <label>小时 <select name="hour"><option value="">未知</option></select></label>
+          <label>性别 <select name="gender"><option value="male">男</option><option value="female">女</option></select></label>
+        </div>
+        <button type="submit">评估</button>
+      </form>
+      <form class="form hidden" data-form="nameGenerate">
+        <div class="row">
+          <label>姓氏 <input name="surname" placeholder="如：林" maxlength="4" required></label>
+          <label>出生日期 <input type="date" name="date" required></label>
+          <label>小时 <select name="hour"><option value="">未知</option></select></label>
+          <label>性别 <select name="gender"><option value="male">男</option><option value="female">女</option></select></label>
+          <label>候选数 <input type="number" name="limit" value="10" min="1" max="20"></label>
+        </div>
+        <button type="submit">生成候选名</button>
+      </form>
+      <div class="out" id="out-name"></div>
+    </section>
+
+    <!-- 择日 -->
+    <section class="panel" id="panel-zeri">
+      <form class="form" data-form="zeri">
+        <div class="row">
+          <label>事项 <select name="task" id="zeri-task" required></select></label>
+          <label>起始日期 <input type="date" name="startDate" id="zeri-start"></label>
+          <label>天数 <input type="number" name="days" value="30" min="1" max="60"></label>
+          <label>当事人属相（可选，用于冲煞排除） <select name="shengXiao"><option value="">不排除</option></select></label>
+          <button type="submit">筛日子</button>
+        </div>
+      </form>
+      <div class="out" id="out-zeri"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p id="meta-line"></p>
+    <p class="fine">引擎移植自 <a href="https://github.com/huangziyuan-general/dsh-xuanji" target="_blank" rel="noopener">huangziyuan-general/dsh-xuanji</a>（MIT），历法依赖 <code>lunar-javascript</code> 与 <code>iztro</code>（均为 MIT）。本页为民俗娱乐工具，不构成任何决策建议。</p>
+  </footer>
+</div>
+<script src="assets/engine.js"></script>
+<script src="assets/ui.js"></script>
+</body>
+</html>

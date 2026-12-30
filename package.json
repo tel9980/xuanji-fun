@@ -1,0 +1,19 @@
+{
+  "name": "xuanji-fun",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "玄机阁娱乐版：八字 / 紫微 / 起名 / 择日 / 黄历，纯前端确定性排盘，Cloudflare Pages",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && python3 -m http.server 8787 --directory dist"
+  },
+  "dependencies": {
+    "iztro": "^2.6.3",
+    "lunar-javascript": "^1.7.3"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
