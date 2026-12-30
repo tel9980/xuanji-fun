@@ -621,7 +621,9 @@ async function init() {
                 else el.value = v;
             }
             const box = currentTab === 'more' ? $('#out-more') : currentTab.startsWith('name') ? $('#out-name') : $(`#out-${currentTab}`);
-            run(form, box, currentTab, currentTab === 'more' && activeMore ? activeMore.render : undefined);
+            // 「更多」页的 action 是当前选中的模块（activeMore.key），不是标签名 'more'
+            const act = currentTab === 'more' ? (activeMore && activeMore.key) : currentTab;
+            if (act) run(form, box, act, currentTab === 'more' && activeMore ? activeMore.render : undefined);
         }
     }
 

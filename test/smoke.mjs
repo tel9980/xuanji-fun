@@ -87,6 +87,24 @@ if (qimenChip) {
     assert('奇门挂口径标注', d.getElementById('more-form').innerHTML.includes('口径：'));
 }
 
+// 回归：带 ?tab=more&more=tarot 的分享链接重新打开时，应按当前模块（tarot）运行，而不是把 'more' 当 action
+{
+    const dom2 = new JSDOM(html, { runScripts: 'outside-only', url: 'https://example.test/?tab=more&more=tarot&date=2026-12-30' });
+    const w2 = dom2.window;
+    // 先跑 config，再把懒加载包提前注入，最后跑 ui（这样 ui 初始化时的 URL 还原能直接拿到引擎）
+    const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
+    const cfg = scripts.find((s) => /config\./.test(s));
+    w2.eval(read(path.join('dist', cfg)));
+    w2.eval(read(path.join('dist', w2.__XJ_ASSETS__.ziwei)));
+    w2.eval(read(path.join('dist', w2.__XJ_ASSETS__.more)));
+    w2.eval(read(path.join('dist', w2.__XJ_ASSETS__.namedata)));
+    for (const s of scripts.filter((x) => x !== cfg)) w2.eval(read(path.join('dist', s)));
+    await wait(200);
+    const out = w2.document.getElementById('out-more').innerHTML;
+    assert('更多页分享链接能按模块出结果（不报「未知操作：more」）', !out.includes('未知操作') && out.length > 0);
+    assert('塔罗模块出牌面', out.includes('塔罗') || out.includes('牌'));
+}
+
 const failed = checks.filter((c) => !c.ok);
 console.log(`smoke: ${checks.length - failed.length}/${checks.length} passed`);
 process.exit(failed.length ? 1 : 0);
