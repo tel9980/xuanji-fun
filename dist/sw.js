@@ -1,5 +1,5 @@
 // 由 scripts/build.mjs 生成，请勿手改
-const VERSION = 'e3fffb91';
+const VERSION = '9f9d6fdd';
 const CACHE = 'xuanji-' + VERSION;
 const PRECACHE = [
     "/",
@@ -10,8 +10,8 @@ const PRECACHE = [
     "/assets/engine.8fca9ee5.js",
     "/assets/more.0378fdf4.js",
     "/assets/moreui.ec4f3539.js",
-    "/assets/ui.bccead9d.js",
-    "/assets/style.548c024d.css",
+    "/assets/ui.ccc31ce3.js",
+    "/assets/style.824aa7e9.css",
     "/assets/engine-ziwei.1e67295a.js"
 ];
 

@@ -104,6 +104,16 @@ function renderBazi(r) {
     if (liu) lines.push(`<b>${esc(liu.year)} 年：</b>${esc(liu.ganZhi)} 年，十神为「${esc(liu.shiShenGan)}」${SHISHEN_KEY[liu.shiShenGan] ? `（传统上指${esc(SHISHEN_KEY[liu.shiShenGan])}）` : ''}`);
     let s = leadCard('一句话看懂', `你是 ${dm.gan}${dm.wuxing} 日主（${dm.yinYang}${dm.wuxing}）`, lines, st.note);
 
+    // 五行条形图（只画引擎给的计数，不做任何再推算）
+    const ELEM_ORDER = ['木', '火', '土', '金', '水'];
+    const ELEM_COLOR = { 木: '#5aa469', 火: '#d1685b', 土: '#b08d57', 金: '#c9c4bb', 水: '#5b86c0' };
+    const maxCount = Math.max(1, ...ELEM_ORDER.map((k) => (w.counts || {})[k] || 0));
+    const bars = ELEM_ORDER.map((k) => {
+        const v = (w.counts || {})[k] || 0;
+        return `<div class="bar-row"><span>${k}</span><span class="bar-track"><span class="bar-fill" style="width:${Math.round((v / maxCount) * 100)}%;background:${ELEM_COLOR[k]}"></span></span><span class="bar-val">${v}</span></div>`;
+    }).join('');
+    s += `<div class="card"><h2>五行分布</h2><div class="wuxing-bars">${bars}</div><p class="note">天干五行 + 地支本气五行，藏干不计入；只反映字面配比，不等于旺衰判定。</p></div>`;
+
     let tbl = `<table><tr><th>四柱</th><th>干支</th><th>纳音</th><th>藏干 / 十神</th><th>主星</th><th>旬空</th></tr>`;
     for (const [k, label] of [['year', '年柱'], ['month', '月柱'], ['day', '日柱'], ['hour', '时柱']]) {
         const p = ps[k]; if (!p) continue;
@@ -131,6 +141,42 @@ function renderBazi(r) {
     return s;
 }
 
+// 紫微十二宫在盘上的固定位置：巳午未申 在上、寅丑子亥 在下，中间 2×2 放基本信息。
+const ZW_POS = { 巳: [1, 1], 午: [1, 2], 未: [1, 3], 申: [1, 4], 辰: [2, 1], 酉: [2, 4], 卯: [3, 1], 戌: [3, 4], 寅: [4, 1], 丑: [4, 2], 子: [4, 3], 亥: [4, 4] };
+
+function ziweiChart(r) {
+    const byBranch = {};
+    (r.palaces || []).forEach((p) => {
+        const br = (p.stemBranch || '').slice(-1);
+        if (br) byBranch[br] = p;
+    });
+    const starName = (x) => (typeof x === 'string' ? x : `${x.name}${x.brightness ? `·${x.brightness}` : ''}`);
+    const cells = Object.keys(ZW_POS).map((br) => {
+        const p = byBranch[br];
+        const [row, col] = ZW_POS[br];
+        const pos = `style="grid-row:${row};grid-column:${col}"`;
+        if (!p) return `<div class="zw-cell" ${pos}><div class="zw-branch">${esc(br)}</div><div class="zw-major">（无宫位数据）</div></div>`;
+        const major = (p.majorStars || []).map(starName).join(' ');
+        const minor = (p.minorStars || []).map(starName).join(' ');
+        const adj = (p.adjectiveStars || []).slice(0, 4).join(' ');
+        return `<div class="zw-cell${p.palace === '命宫' ? ' ming' : ''}" ${pos}>
+            <div class="zw-branch">${esc(p.stemBranch || br)}</div>
+            <div class="zw-palace">${esc(p.palace)}</div>
+            <div class="zw-major">${esc(major || '（空宫）')}</div>
+            <div class="zw-minor">${esc(minor)}</div>
+            <div class="zw-minor">${esc(adj)}</div>
+            <div class="zw-dec">${p.decadal ? `${esc(p.decadal.start)}–${esc(p.decadal.end)} 岁` : ''}</div>
+        </div>`;
+    }).join('');
+    const center = `<div class="zw-center">
+        <div><b>命主</b> ${esc(r.soul || '—')} · <b>身主</b> ${esc(r.body || '—')}</div>
+        <div><b>五行局</b> ${esc(r.fiveElementsClass || '—')}</div>
+        <div class="zw-minor">${esc(r.meta?.solar || '')}${r.meta?.hourZhi ? ` · ${esc(r.meta.hourZhi)}时` : ''}</div>
+    </div>`;
+    return `<div class="zw-chart">${cells}${center}</div>
+        <p class="note">地支位置固定：巳午未申在上、寅丑子亥在下；命宫用金框标出，星名后的字是亮度（庙旺利陷）。</p>`;
+}
+
 function renderZiwei(r) {
     const ming = (r.palaces || []).find((p) => p.palace === '命宫');
     const stars = (ming?.majorStars || []).map((x) => (typeof x === 'string' ? x : x.name));
@@ -144,7 +190,7 @@ function renderZiwei(r) {
 
     const order = ['命宫', '兄弟', '夫妻', '子女', '财帛', '疾厄', '迁移', '奴仆', '官禄', '田宅', '福德', '父母'];
     const ps = [...(r.palaces || [])].sort((a, b) => order.indexOf(a.palace) - order.indexOf(b.palace));
-    s += details('专业细节（十二宫全盘）', `<div class="palace-grid">${ps.map((p) => `<div class="palace"><b>${esc(p.palace)} ${esc(p.stemBranch || '')}</b>
+    s += details('专业细节（十二宫全盘）', `${ziweiChart(r)}<h3>十二宫一览</h3><div class="palace-grid">${ps.map((p) => `<div class="palace"><b>${esc(p.palace)} ${esc(p.stemBranch || '')}</b>
         <div>${esc((p.majorStars || []).map((x) => (typeof x === 'string' ? x : `${x.name}(${x.brightness || ''})`)).join('、'))}</div>
         <div class="minor">${esc((p.minorStars || []).join('、'))}</div>
         <div class="minor">${esc((p.adjectiveStars || []).slice(0, 8).join('、'))}</div></div>`).join('')}</div>`);
@@ -232,8 +278,55 @@ function restoreForm(form) {
     } catch { return false; }
 }
 
-// ---------- 复制结果 ----------
+// ---------- 复制结果 / 存为图片 ----------
+function wrapLines(ctx, text, maxWidth) {
+    const out = [];
+    for (const para of text.split('\n')) {
+        if (!para.trim()) { out.push(''); continue; }
+        let line = '';
+        for (const ch of para) {
+            if (ctx.measureText(line + ch).width > maxWidth && line) { out.push(line); line = ch; }
+            else line += ch;
+        }
+        if (line) out.push(line);
+    }
+    return out;
+}
+
+/** 把结果文字画成一张 PNG（纯 canvas，不引任何库）。 */
+function exportPng(text) {
+    const W = 900, PAD = 48, LH = 40, FS = 22, FONT = `${FS}px system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
+    const measure = document.createElement('canvas').getContext('2d');
+    measure.font = FONT;
+    const lines = wrapLines(measure, text, W - PAD * 2);
+    const H = PAD * 2 + lines.length * LH + 34;
+    const canvas = document.createElement('canvas');
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.fillStyle = '#17161f'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ece7dc'; ctx.font = FONT; ctx.textBaseline = 'top';
+    lines.forEach((l, i) => ctx.fillText(l, PAD, PAD + i * LH));
+    ctx.fillStyle = '#8f889c'; ctx.font = '15px system-ui, sans-serif';
+    ctx.fillText('玄机阁 · 娱乐版 · 本地确定性计算，仅供娱乐参考', PAD, H - 28);
+    return new Promise((resolve) => {
+        canvas.toBlob((blob) => {
+            if (!blob) { resolve(false); return; }
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `玄机阁-${new Date().toISOString().slice(0, 10)}.png`;
+            document.body.append(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+            resolve(true);
+        }, 'image/png');
+    });
+}
+
 function addToolbar(box) {
+    // 先抓纯文字，避免把按钮文字也抄进去（jsdom 没有 innerText，退回 textContent）
+    const text = (box.innerText || box.textContent || '').trim();
     const bar = document.createElement('div');
     bar.className = 'toolbar';
     const btn = document.createElement('button');
@@ -241,7 +334,6 @@ function addToolbar(box) {
     btn.className = 'ghost small';
     btn.textContent = '复制这段结果';
     btn.addEventListener('click', async () => {
-        const text = box.innerText.trim();
         try {
             if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(text);
             else {
@@ -253,7 +345,17 @@ function addToolbar(box) {
         } catch { btn.textContent = '复制失败，请手动选中'; }
         setTimeout(() => { btn.textContent = '复制这段结果'; }, 1800);
     });
-    bar.append(btn);
+    const png = document.createElement('button');
+    png.type = 'button';
+    png.className = 'ghost small';
+    png.textContent = '存为图片';
+    png.addEventListener('click', async () => {
+        png.disabled = true;
+        const ok = await exportPng(text);
+        png.textContent = ok ? '已保存 ✓' : '保存失败';
+        setTimeout(() => { png.textContent = '存为图片'; png.disabled = false; }, 1800);
+    });
+    bar.append(btn, png);
     box.append(bar);
 }
 
@@ -354,8 +456,45 @@ function initMore() {
     }
 }
 
+// ---------- 主题 / 字号偏好（localStorage） ----------
+const PREF_KEY = 'xuanji:prefs';
+const FS_LABEL = { s: '小', m: '标准', l: '大' };
+const FS_ORDER = ['s', 'm', 'l'];
+
+function setupPrefs() {
+    let prefs = {};
+    try { prefs = JSON.parse(lsGet(PREF_KEY) || '{}') || {}; } catch { prefs = {}; }
+    const root = document.documentElement;
+    const apply = () => {
+        root.dataset.theme = prefs.theme === 'light' ? 'light' : 'dark';
+        root.dataset.fs = FS_ORDER.includes(prefs.fs) ? prefs.fs : 'm';
+        const tb = $('#pref-theme');
+        if (tb) tb.textContent = prefs.theme === 'light' ? '浅色' : '深色';
+        const fb = $('#pref-fs');
+        if (fb) fb.textContent = `字号 ${FS_LABEL[root.dataset.fs]}`;
+        const meta = document.querySelector('meta[name=theme-color]');
+        if (meta) meta.setAttribute('content', prefs.theme === 'light' ? '#f6f2e9' : '#1b1a24');
+    };
+    const save = () => lsSet(PREF_KEY, JSON.stringify(prefs));
+    apply();
+    const tb = $('#pref-theme');
+    if (tb) tb.addEventListener('click', () => { prefs.theme = prefs.theme === 'light' ? 'dark' : 'light'; save(); apply(); });
+    const fb = $('#pref-fs');
+    if (fb) fb.addEventListener('click', () => {
+        prefs.fs = FS_ORDER[(FS_ORDER.indexOf(root.dataset.fs) + 1) % FS_ORDER.length];
+        save(); apply();
+    });
+    // 打印前展开全部折叠内容，打印完还原
+    const opened = [];
+    window.addEventListener('beforeprint', () => {
+        $$('details.more').forEach((d) => { if (!d.open) { d.open = true; opened.push(d); } });
+    });
+    window.addEventListener('afterprint', () => { opened.splice(0).forEach((d) => { d.open = false; }); });
+}
+
 // ---------- 初始化 ----------
 async function init() {
+    setupPrefs();
     const metaRes = window.Xuanji.run('meta');
     if (!metaRes || !metaRes.ok) throw new Error((metaRes && metaRes.error) || '引擎初始化失败');
     const meta = metaRes.result || metaRes;

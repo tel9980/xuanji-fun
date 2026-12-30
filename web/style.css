@@ -2,19 +2,38 @@
   --bg: #121118; --card: #1b1a24; --card2: #232130; --line: #343146;
   --ink: #ece7dc; --muted: #9a94a8; --gold: #d8b26a; --jade: #7fb69a;
   --red: #d97878; --blue: #88a9d8;
+  --bg-glow: #262235; --seal-bg: linear-gradient(145deg, #2e293b, #1b1a24);
+  --active-bg: #332c3f; --lead-bg: linear-gradient(180deg, #272232, #1b1a24);
+  --lead-line: #5c4c34; --btn-bg: linear-gradient(135deg, #b8914f, #8e6d3a);
+  --err-bg: #392326; --err-line: #7c4248; --err-ink: #ffd7d7;
+  color-scheme: dark;
 }
+/* 浅色主题：只换变量，不改任何布局 */
+:root[data-theme="light"] {
+  --bg: #f6f2e9; --card: #fffdf7; --card2: #f2ece0; --line: #ddd2bd;
+  --ink: #2a251e; --muted: #7a7064; --gold: #8a6a2f; --jade: #4f8a70;
+  --red: #b04a4a; --blue: #3f6ea8;
+  --bg-glow: #efe6d4; --seal-bg: linear-gradient(145deg, #f7f0e0, #e9dfc9);
+  --active-bg: #f0e6d2; --lead-bg: linear-gradient(180deg, #fdf6e6, #f7f1e4);
+  --lead-line: #cdb78c; --btn-bg: linear-gradient(135deg, #c9a663, #a5834a);
+  --err-bg: #fbe9e9; --err-line: #d9a2a2; --err-ink: #8c2f2f;
+  color-scheme: light;
+}
+/* 字号三档：用 zoom 整体缩放，避免逐个改 px */
+:root[data-fs="s"] body { zoom: .9; }
+:root[data-fs="l"] body { zoom: 1.12; }
 * { box-sizing: border-box; }
-body { margin: 0; background: radial-gradient(1200px 600px at 50% -100px, #262235, var(--bg)); color: var(--ink); font: 15px/1.6 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+body { margin: 0; background: radial-gradient(1200px 600px at 50% -100px, var(--bg-glow), var(--bg)); color: var(--ink); font: 15px/1.6 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
 .wrap { max-width: 980px; margin: 0 auto; padding: 28px 18px 60px; }
 .hero { display: flex; align-items: center; gap: 18px; margin-bottom: 24px; }
-.seal { width: 58px; height: 58px; border-radius: 14px; background: linear-gradient(145deg, #2e293b, #1b1a24); border: 1px solid #5c4c34; display: grid; place-items: center; font: 34px/1 serif; color: var(--gold); flex: none; }
+.seal { width: 58px; height: 58px; border-radius: 14px; background: var(--seal-bg); border: 1px solid var(--lead-line); display: grid; place-items: center; font: 34px/1 serif; color: var(--gold); flex: none; }
 h1 { margin: 0; font-size: 26px; letter-spacing: 2px; font-weight: 600; }
 .tag { font: 12px/1 system-ui; padding: 4px 8px; border: 1px solid #6c5737; border-radius: 999px; color: var(--gold); vertical-align: middle; margin-left: 6px; letter-spacing: 0; }
 .sub { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
 .tabs button, .subtabs button { background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 10px; padding: 8px 16px; cursor: pointer; font-size: 14px; transition: .15s; }
 .tabs button:hover, .subtabs button:hover { color: var(--ink); border-color: #55506d; }
-.tabs button.active, .subtabs button.active { background: #332c3f; color: var(--gold); border-color: var(--gold); }
+.tabs button.active, .subtabs button.active { background: var(--active-bg); color: var(--gold); border-color: var(--gold); }
 .panel { display: none; }
 .panel.active { display: block; }
 .form { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 18px; }
@@ -24,13 +43,13 @@ label { display: flex; flex-direction: column; gap: 5px; color: var(--muted); fo
 label.check { flex-direction: row; align-items: center; gap: 7px; flex: 0 0 auto; padding-bottom: 9px; color: var(--ink); font-size: 13px; cursor: pointer; }
 input, select { background: var(--card2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 14px inherit; width: 100%; min-width: 0; }
 input[type=checkbox] { width: auto; accent-color: var(--gold); }
-button[type=submit], button.ghost { background: linear-gradient(135deg, #b8914f, #8e6d3a); color: #17141d; border: none; border-radius: 9px; padding: 9px 22px; font-weight: 600; cursor: pointer; flex: 0 0 auto; }
+button[type=submit], button.ghost { background: var(--btn-bg); color: #17141d; border: none; border-radius: 9px; padding: 9px 22px; font-weight: 600; cursor: pointer; flex: 0 0 auto; }
 button.ghost { background: var(--card2); color: var(--muted); border: 1px solid var(--line); font-weight: 400; }
 button[type=submit]:hover { filter: brightness(1.08); }
 .subtabs { display: flex; gap: 8px; margin-bottom: 12px; }
 .hidden { display: none !important; }
 .out { min-height: 80px; }
-.error { background: #392326; border: 1px solid #7c4248; color: #ffd7d7; padding: 14px 18px; border-radius: 12px; }
+.error { background: var(--err-bg); border: 1px solid var(--err-line); color: var(--err-ink); padding: 14px 18px; border-radius: 12px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-bottom: 14px; }
 .card h2 { margin: 0 0 12px; font-size: 17px; color: var(--gold); font-weight: 600; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .card h3 { margin: 14px 0 8px; font-size: 14px; color: var(--ink); }
@@ -57,7 +76,7 @@ code { background: var(--card2); padding: 1px 5px; border-radius: 4px; }
 @media (max-width: 640px) { .palace-grid { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 21px; } .wrap { padding: 18px 12px 40px; } }
 
 /* 通俗结论卡 + 折叠细节 */
-.card.lead { border-color: #5c4c34; background: linear-gradient(180deg, #272232, #1b1a24); }
+.card.lead { border-color: var(--lead-line); background: var(--lead-bg); }
 .card.lead h2 { border-bottom-color: #4a3f2e; }
 .big { font-size: 20px; line-height: 1.4; margin: 0 0 12px; color: var(--ink); font-weight: 600; }
 ul.plain { margin: 0; padding-left: 18px; }
@@ -100,3 +119,39 @@ button.ghost:hover { color: var(--ink); border-color: #55506d; }
   table { display: block; overflow-x: auto; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ── 紫微十二宫图 ─────────────────────────────────────────────── */
+.zw-chart { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, minmax(76px, auto)); gap: 6px; margin-bottom: 8px; }
+.zw-cell { background: var(--card2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 7px; font-size: 11px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.zw-cell.ming { border-color: var(--gold); }
+.zw-branch { color: var(--muted); font-size: 10px; }
+.zw-palace { color: var(--gold); font-weight: 600; font-size: 12px; }
+.zw-major { color: var(--ink); word-break: break-all; }
+.zw-minor { color: var(--muted); word-break: break-all; }
+.zw-dec { color: var(--muted); font-size: 10px; margin-top: auto; }
+.zw-center { grid-row: 2 / 4; grid-column: 2 / 4; background: var(--card); border: 1px dashed var(--line); border-radius: 10px; padding: 8px; font-size: 12px; display: flex; flex-direction: column; gap: 5px; justify-content: center; text-align: center; }
+
+/* ── 五行条形图 ───────────────────────────────────────────────── */
+.wuxing-bars { display: flex; flex-direction: column; gap: 6px; }
+.bar-row { display: grid; grid-template-columns: 20px 1fr 26px; align-items: center; gap: 8px; font-size: 12px; }
+.bar-track { background: var(--card2); border-radius: 6px; height: 12px; overflow: hidden; border: 1px solid var(--line); }
+.bar-fill { display: block; height: 100%; border-radius: 6px; }
+.bar-val { color: var(--muted); text-align: right; }
+
+/* ── 头部偏好设置（主题 / 字号） ─────────────────────────────── */
+.prefs { display: flex; gap: 8px; margin-left: auto; align-items: center; }
+.prefs button { background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 9px; padding: 7px 12px; font-size: 12px; cursor: pointer; }
+.prefs button:hover { color: var(--ink); border-color: var(--gold); }
+
+/* ── 打印：只留内容 ───────────────────────────────────────────── */
+@media print {
+  body { background: #fff; color: #000; }
+  .tabs, .form, .prefs, .chips, .toolbar, .skip, .note.loading { display: none !important; }
+  .panel { display: block !important; }
+  .wrap { max-width: none; padding: 0; }
+  .card, details.more { background: #fff !important; color: #000; border: 1px solid #bbb; break-inside: avoid; }
+  .card h2, .card h3, .zw-palace { color: #000; }
+  details.more > summary { color: #000; }
+  .lead-note, .zw-minor, .bar-val { color: #444; }
+  a[href]::after { content: ""; }
+}
