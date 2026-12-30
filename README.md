@@ -2,7 +2,9 @@
 
 玄机阁娱乐版：把 [huangziyuan-general/dsh-xuanji](https://github.com/huangziyuan-general/dsh-xuanji)（MIT）的确定性排盘引擎搬到浏览器里，做成纯静态单页站，部署在 Cloudflare Pages。
 
-**八字 / 紫微斗数 / 起名 / 择日 / 今日黄历** — 所有干支、星曜、宜忌、字库评分均在浏览器本地计算，不联网、不上传出生信息、不调用 AI 模型。内容源自传统命理与民俗口径，仅供娱乐参考。
+**今日黄历 / 八字排盘 / 紫微斗数 / 起名评估 / 择日筛选**，另有「更多」页 12 个模块（六爻、梅花易数、奇门、大六壬、塔罗、称骨、小六壬、风水、合婚、MBTI、人生K线、生命灵数）——所有干支、星曜、宜忌、字库评分均在浏览器本地计算，不联网、不上传出生信息、不调用 AI 模型。内容源自传统命理与民俗口径，仅供娱乐参考。
+
+线上地址：<https://xj.1211.cc.cd>
 
 ## 本地运行
 
@@ -12,14 +14,38 @@ npm run build
 npm run dev       # http://127.0.0.1:8787
 ```
 
-`npm run build` 用 esbuild 把 `engine/`（从 dsh-xuanji v0.4.2 移植的 31 个纯计算模块）连同 `lunar-javascript`、`iztro` 打包成 `dist/assets/engine.js`；`dist/` 即 Pages 的发布目录。
+`npm run build` 做四件事：
+
+1. esbuild 把 `src/app.js`（连同 `engine/` 与 `lunar-javascript`）打成 `dist/assets/engine.<hash>.js`，首屏只有它；
+2. `src/ziwei.js`（iztro，约 880KB）单独打成 `engine-ziwei.<hash>.js`，切到「紫微」标签页才懒加载；
+3. 复制 `web/style.css`、`web/ui.js`、`web/more.js` 并加内容 hash，生成 `index.html`、`manifest.webmanifest`、`icon.svg`、`sw.js`、`_headers`；
+4. `_headers` 让 `/assets/*` 一年强缓存（文件名带 hash），HTML 与 `sw.js` 每次回源校验。
+
+## 测试
+
+```bash
+npm test              # 构建 + smoke（jsdom 点一遍各表单）+ golden + 更多模块
+npm run golden:update # 引擎口径有意改动后重写快照
+```
+
+- `test/smoke.mjs` — 用 jsdom 加载构建产物，验证初始化、五个主表单、「更多」页与页脚出处都能出结果（防「点击无反应」回归）。
+- `test/golden.mjs` + `test/golden.json` — 10 组固定输入的快照，保证排盘结果逐字节稳定。
+- `test/more.test.mjs` — 12 个「更多」模块的引擎冒烟。
 
 ## 目录
 
-- `engine/` — 移植自 dsh-xuanji 的确定性引擎（未改算法）
-- `src/app.js` — 浏览器入口，暴露 `window.Xuanji.run(action, args)`
-- `scripts/build.mjs` — esbuild 打包脚本
-- `dist/` — 静态站点（Pages 直接发布此目录，构建命令 `npm run build`，输出目录 `dist`）
+- `engine/` — 移植自 dsh-xuanji 的确定性引擎（31 个纯计算模块，未改算法；仅 `name.js` 增加了名字字数与避姓氏重字两项参数）
+- `src/app.js` — 浏览器入口，暴露 `window.Xuanji.run(action, args)`；`src/more.js` 是 12 个扩展模块的 handler；`src/ziwei.js` 是紫微懒加载包
+- `web/` — 源码：`index.html`（构建时替换资源占位符）、`style.css`、`ui.js`（渲染层）、`more.js`（更多页表单与渲染）
+- `scripts/build.mjs` — 打包与产物生成；`scripts/serve.mjs` — 本地静态服务器
+- `dist/` — 构建产物（Pages 直接发布此目录，构建命令 `npm run build`，输出目录 `dist`）
+
+## 前端特性
+
+- 结果先给大白话结论（`.card.lead`），技术细节折叠在 `<details>` 里；页脚可展开「口径与出处」。
+- 输入自动记忆（localStorage）、结果一键复制、表单参数写入 URL 可分享、`#bazi` 这类 hash 直达对应标签页。
+- 标签页有 `role=tablist` 与左右方向键支持、跳过导航链接、焦点可见样式；窄屏下表格横向滚动。
+- 支持安装为 PWA（manifest + service worker 预缓存），装好后断网可用。
 
 ## 口径与版权
 

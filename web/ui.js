@@ -9,7 +9,7 @@ const SEX = ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '猴', '鸡
 function kv(k, v) { return `<div class="kv"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`; }
 function card(title, body) { return `<div class="card"><h2>${esc(title)}</h2>${body}</div>`; }
 function pills(list, cls = '') { return (list || []).map((x) => `<span class="pill ${cls}">${esc(x)}</span>`).join(''); }
-function showError(box, res) { box.innerHTML = `<div class="error">${esc(res.error || '计算失败')}</div>`; }
+function showError(box, res) { box.innerHTML = `<div class="error">${esc((res && res.error) || '计算失败')}</div>`; }
 function dateParts(ymd) { const [y, m, d] = ymd.split('-').map(Number); return { y, m, d }; }
 
 // ---------- 通俗解读：先给大白话结论，技术细节折叠在下面 ----------
@@ -51,6 +51,9 @@ function leadCard(title, big, lines, note) {
         <ul class="plain">${(lines || []).map((x) => `<li>${x}</li>`).join('')}</ul>
         ${note ? `<p class="note">${esc(note)}</p>` : ''}</div>`;
 }
+
+// 供 web/more.js 使用
+window.XuanjiUI = { esc, kv, card, pills, leadCard, details, showError };
 
 function renderAlmanac(r) {
     const g = r.ganzhi, p = r.positions, j = r.jieQi, h = r.dailyHexagram;
@@ -191,14 +194,155 @@ function collect(form) {
     return args;
 }
 
-function run(form, box, action) {
-    const act = action || form.dataset.form;
-    const res = window.Xuanji.run(act, collect(form));
-    if (!res.ok) { showError(box, res); return; }
-    const render = RENDER[act] || (act.startsWith('name') ? renderName : null);
-    box.innerHTML = render ? render(res.result) : '';
+// ---------- 输入记忆（localStorage） ----------
+const LS_PREFIX = 'xuanji:form:';
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* 隐私模式忽略 */ } };
+
+function saveForm(form) {
+    const data = {};
+    for (const el of form.elements) {
+        if (!el.name) continue;
+        data[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+    }
+    lsSet(LS_PREFIX + form.dataset.form, JSON.stringify(data));
+}
+function restoreForm(form) {
+    const raw = lsGet(LS_PREFIX + form.dataset.form);
+    if (!raw) return false;
+    try {
+        const data = JSON.parse(raw);
+        for (const [k, v] of Object.entries(data)) {
+            const el = form.querySelector(`[name="${String(k).replace(/["\\]/g, '\\$&')}"]`);
+            if (!el) continue;
+            if (el.type === 'checkbox') el.checked = !!v;
+            else if (v !== undefined && v !== null) el.value = String(v);
+        }
+        return true;
+    } catch { return false; }
 }
 
+// ---------- 复制结果 ----------
+function addToolbar(box) {
+    const bar = document.createElement('div');
+    bar.className = 'toolbar';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ghost small';
+    btn.textContent = '复制这段结果';
+    btn.addEventListener('click', async () => {
+        const text = box.innerText.trim();
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(text);
+            else {
+                const ta = document.createElement('textarea');
+                ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+                document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
+            }
+            btn.textContent = '已复制 ✓';
+        } catch { btn.textContent = '复制失败，请手动选中'; }
+        setTimeout(() => { btn.textContent = '复制这段结果'; }, 1800);
+    });
+    bar.append(btn);
+    box.append(bar);
+}
+
+// ---------- 运行 ----------
+let activeMore = null;
+
+async function run(form, box, action, renderFn) {
+    const act = action || form.dataset.form;
+    const btn = form.querySelector('button[type=submit]');
+    if (btn) btn.disabled = true;
+    box.innerHTML = '<p class="note loading">算着…</p>';
+    try {
+        const res = await window.Xuanji.run(act, collect(form));
+        if (!res || !res.ok) { showError(box, res); return; }
+        const render = renderFn || RENDER[act] || (act.startsWith('name') ? renderName : null);
+        box.innerHTML = render ? render(res.result) : '';
+        addToolbar(box);
+        saveForm(form);
+        syncUrl(form, act);
+    } catch (e) {
+        showError(box, { error: (e && e.message) || String(e) });
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+// ---------- URL 同步与分享 ----------
+function syncUrl(form, act) {
+    try {
+        const p = new URLSearchParams();
+        p.set('tab', currentTab);
+        if (currentTab === 'more' && form.dataset.form) p.set('more', form.dataset.form);
+        for (const [k, v] of Object.entries(collect(form))) {
+            if (k === 'year' || k === 'month' || k === 'day') continue;
+            if (v === '' || v === false || v === undefined) continue;
+            p.set(k, String(v));
+        }
+        history.replaceState(null, '', `${location.pathname}?${p.toString()}${location.hash}`);
+    } catch { /* 忽略 */ }
+}
+
+// ---------- 标签页（含无障碍键盘） ----------
+let currentTab = 'almanac';
+const TAB_KEYS = () => $$('#tabs button').map((b) => b.dataset.tab);
+
+function setTab(key, focus = false) {
+    const tabs = $$('#tabs button');
+    const target = tabs.find((b) => b.dataset.tab === key) || tabs[0];
+    currentTab = target.dataset.tab;
+    tabs.forEach((b) => {
+        const on = b === target;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', String(on));
+        b.tabIndex = on ? 0 : -1;
+    });
+    $$('.panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${currentTab}`));
+    if (focus) target.focus();
+    try { history.replaceState(null, '', `${location.pathname}${location.search}#${currentTab}`); } catch { /* 忽略 */ }
+    if (currentTab === 'ziwei' && window.Xuanji.ensureZiwei) window.Xuanji.ensureZiwei().catch(() => {});
+}
+
+// ---------- 更多模块 ----------
+function initMore() {
+    const list = window.XuanjiMore || [];
+    const chips = $('#more-chips');
+    const form = $('#more-form');
+    const box = $('#out-more');
+    if (!chips || !form) return;
+    const select = (mod) => {
+        activeMore = mod;
+        $$('#more-chips button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.more === mod.key)));
+        form.innerHTML = `${mod.hint ? `<p class="note">${esc(mod.hint)}</p>` : ''}${mod.form}
+            <div class="row"><button type="submit">算一下</button></div>`;
+        form.dataset.form = mod.key;
+        restoreForm(form);
+        box.innerHTML = '';
+    };
+    list.forEach((mod) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip';
+        b.dataset.more = mod.key;
+        b.textContent = mod.label;
+        b.setAttribute('aria-pressed', 'false');
+        b.addEventListener('click', () => select(mod));
+        chips.append(b);
+    });
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!activeMore) return;
+        run(form, box, activeMore.key, activeMore.render);
+    });
+    if (list.length) {
+        const wantMore = new URLSearchParams(location.search).get('more');
+        select(list.find((m) => m.key === wantMore) || list[0]);
+    }
+}
+
+// ---------- 初始化 ----------
 async function init() {
     const metaRes = window.Xuanji.run('meta');
     if (!metaRes || !metaRes.ok) throw new Error((metaRes && metaRes.error) || '引擎初始化失败');
@@ -223,15 +367,24 @@ async function init() {
     $('#ziwei-date').value = '1990-08-16';
     $('#zeri-start').value = today();
 
-    $$('#tabs button').forEach((btn) => btn.addEventListener('click', () => {
-        $$('#tabs button').forEach((b) => b.classList.remove('active'));
-        $$('.panel').forEach((p) => p.classList.remove('active'));
-        btn.classList.add('active');
-        $(`#panel-${btn.dataset.tab}`).classList.add('active');
-    }));
+    // 标签页
+    $$('#tabs button').forEach((btn) => {
+        btn.addEventListener('click', () => setTab(btn.dataset.tab));
+        btn.addEventListener('keydown', (e) => {
+            const keys = TAB_KEYS();
+            const i = keys.indexOf(btn.dataset.tab);
+            if (e.key === 'ArrowRight') { e.preventDefault(); setTab(keys[(i + 1) % keys.length], true); }
+            else if (e.key === 'ArrowLeft') { e.preventDefault(); setTab(keys[(i - 1 + keys.length) % keys.length], true); }
+            else if (e.key === 'Home') { e.preventDefault(); setTab(keys[0], true); }
+            else if (e.key === 'End') { e.preventDefault(); setTab(keys[keys.length - 1], true); }
+        });
+    });
+
+    // 起名子标签
     $$('.subtabs button').forEach((btn) => btn.addEventListener('click', () => {
-        $$('.subtabs button').forEach((b) => b.classList.remove('active'));
+        $$('.subtabs button').forEach((b) => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
         btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
         $$('#panel-name .form').forEach((f) => f.classList.toggle('hidden', f.dataset.form !== btn.dataset.sub));
         $('#out-name').innerHTML = '';
     }));
@@ -241,17 +394,61 @@ async function init() {
     toggleBirth();
     $('#almanac-today').addEventListener('click', () => { $('#almanac-date').value = today(); run($('[data-form=almanac]'), $('#out-almanac')); });
 
-    $$('form[data-form]').forEach((form) => form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const action = form.dataset.form;
-        const box = action.startsWith('name') ? $('#out-name') : $(`#out-${action}`);
-        run(form, box, action);
-    }));
+    $$('form[data-form]').forEach((form) => {
+        if (form.dataset.form === '__more') return;
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const action = form.dataset.form;
+            const box = action.startsWith('name') ? $('#out-name') : $(`#out-${action}`);
+            run(form, box, action);
+        });
+    });
 
-    run($('[data-form=almanac]'), $('#out-almanac'));
+    // 恢复上次输入
+    $$('form[data-form]').forEach((f) => { if (f.dataset.form !== '__more') restoreForm(f); });
+    initMore();
+
+    // 首次渲染黄历（若 URL 指定了别的 tab 则按 URL）
+    const params = new URLSearchParams(location.search);
+    const tabFromUrl = params.get('tab') || location.hash.replace(/^#/, '');
+    if (tabFromUrl && TAB_KEYS().includes(tabFromUrl)) setTab(tabFromUrl);
+    else run($('[data-form=almanac]'), $('#out-almanac'));
+
+    if (params.has('tab') && params.size > 1) {
+        const form = currentTab === 'more' ? $('#more-form') : $(`[data-form=${currentTab}]`);
+        if (form) {
+            for (const [k, v] of params) {
+                if (k === 'tab') continue;
+                const el = form.querySelector(`[name="${k}"]`);
+                if (!el) continue;
+                if (el.type === 'checkbox') el.checked = v === 'true' || v === '1';
+                else el.value = v;
+            }
+            const box = currentTab === 'more' ? $('#out-more') : currentTab.startsWith('name') ? $('#out-name') : $(`#out-${currentTab}`);
+            run(form, box, currentTab, currentTab === 'more' && activeMore ? activeMore.render : undefined);
+        }
+    }
+
+    // 口径与出处
+    const citeRes = window.Xuanji.run('citations', {});
+    if (citeRes && citeRes.ok && citeRes.result && citeRes.result.items) {
+        const items = citeRes.result.items;
+        const footer = $('footer');
+        if (footer && items.length) {
+            const d = document.createElement('details');
+            d.className = 'more';
+            d.innerHTML = `<summary>口径与出处（${items.length} 条）</summary><ul class="plain">${items.map((c) => `<li><b>《${esc(c.book)}》</b>（${esc(c.kind)}）${esc(c.quote)}<br><span class="note">${esc(c.note || '')}</span></li>`).join('')}</ul>`;
+            footer.append(d);
+        }
+    }
+
+    // Service Worker（离线可用）
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
 }
+
 init().catch((err) => {
     const box = document.getElementById('out-almanac');
     if (box) box.innerHTML = `<div class="error">初始化失败：${esc((err && err.message) || err)}</div>`;
 });
-

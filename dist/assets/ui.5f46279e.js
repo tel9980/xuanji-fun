@@ -1,0 +1,454 @@
+// 纯前端 UI 层：只负责把 Xuanji.run() 的确定性结果渲染出来，不自行推算任何干支/星曜/宜忌。
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const today = () => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+const ZHI = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+const SEX = ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '猴', '鸡', '狗', '猪'];
+
+function kv(k, v) { return `<div class="kv"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`; }
+function card(title, body) { return `<div class="card"><h2>${esc(title)}</h2>${body}</div>`; }
+function pills(list, cls = '') { return (list || []).map((x) => `<span class="pill ${cls}">${esc(x)}</span>`).join(''); }
+function showError(box, res) { box.innerHTML = `<div class="error">${esc((res && res.error) || '计算失败')}</div>`; }
+function dateParts(ymd) { const [y, m, d] = ymd.split('-').map(Number); return { y, m, d }; }
+
+// ---------- 通俗解读：先给大白话结论，技术细节折叠在下面 ----------
+const SHISHEN_KEY = {
+    比肩: '同辈、朋友、靠自己', 劫财: '竞争、合作、花钱',
+    食神: '才华、口福、表达', 伤官: '创意、锋芒、嘴上不留情',
+    正财: '稳定收入、务实', 偏财: '外快、人缘、机会',
+    正官: '规矩、责任、职位', 七杀: '压力、魄力、挑战',
+    正印: '长辈、学习、被照顾', 偏印: '直觉、冷门、独处',
+};
+const STAR_KEY = {
+    紫微: '稳重、有主见、爱面子', 天机: '聪明、反应快、想得多',
+    太阳: '热情、外向、爱表现', 武曲: '务实、果断、重钱财',
+    天同: '温和、随和、图舒服', 廉贞: '重原则、有个性、是非分明',
+    天府: '稳、保守、会存钱', 太阴: '细腻、内敛、重感情',
+    贪狼: '多才多艺、欲望强、会交际', 巨门: '口才好、爱分析、容易多疑',
+    天相: '随和、会协调、爱面子', 天梁: '老成、有原则、爱照顾人',
+    七杀: '果断、冲劲足、变化大', 破军: '敢破敢立、不安于现状',
+};
+
+// 黄历宜忌常见词的白话注释（只解释词义，不改吉凶判断）
+const YI_PLAIN = {
+    订盟: '定亲', 纳采: '提亲送礼', 嫁娶: '结婚', 开市: '开业', 入宅: '搬进新家',
+    移徙: '搬家', 安床: '安放新床', 动土: '动工', 修造: '装修', 祈福: '许愿求福',
+    祭祀: '祭拜', 求医: '看病', 立券: '签合同', 交易: '做买卖', 栽种: '种东西',
+    安葬: '办丧事', 破土: '破土动工', 出行: '出远门', 赴任: '上任', 开光: '开光',
+    会亲友: '会客访友', 纳财: '收账进财', 纳畜: '买牲口', 竖柱: '立柱子', 上梁: '上梁',
+    盖屋: '盖房', 起基: '打地基', 造桥: '修桥', 修坟: '修坟', 立碑: '立碑',
+    入殓: '入棺', 移柩: '移棺', 求嗣: '求子', 开仓: '开仓', 开渠: '挖渠',
+    理发: '理发', 沐浴: '洗澡', 扫舍: '打扫', 解除: '解厄', 进人口: '添人进口',
+    出货财: '出货收钱', 安机械: '装机器', 平治道涂: '修路', 入宅安香: '搬家和安神位',
+};
+
+function details(title, body) {
+    return `<details class="more"><summary>${esc(title)}</summary>${body}</details>`;
+}
+function leadCard(title, big, lines, note) {
+    return `<div class="card lead"><h2>${esc(title)}</h2>${big ? `<p class="big">${esc(big)}</p>` : ''}
+        <ul class="plain">${(lines || []).map((x) => `<li>${x}</li>`).join('')}</ul>
+        ${note ? `<p class="note">${esc(note)}</p>` : ''}</div>`;
+}
+
+// 供 web/more.js 使用
+window.XuanjiUI = { esc, kv, card, pills, leadCard, details, showError };
+
+function renderAlmanac(r) {
+    const g = r.ganzhi, p = r.positions, j = r.jieQi, h = r.dailyHexagram;
+    const yi = r.yi || [], ji = r.ji || [];
+    const list = (arr, n = 8) => arr.slice(0, n).map((x) => (YI_PLAIN[x] ? `${x}（${YI_PLAIN[x]}）` : x)).join('、') + (arr.length > n ? ` 等 ${arr.length} 项` : '');
+    let s = leadCard('今天能做什么', `${r.meta.date} · 农历${r.lunarDate}`, [
+        `<b>适合：</b>${esc(list(yi))}`,
+        `<b>不太适合：</b>${esc(list(ji))}`,
+        `<b>属${esc(r.chong.shengXiao)}的人：</b>今天和当日相冲，办事多留个心眼`,
+        `<b>讨个好彩头：</b>财神在${esc(p.caiShen)}，喜神在${esc(p.xiShen)}，福神在${esc(p.fuShen)}`,
+    ], '传统民俗口径，图个心安，别当真。');
+    s += details('专业细节（干支、节气、吉神凶煞）', `<div class="grid">
+        ${kv('公历', r.meta.date)}${kv('农历', r.lunarDate)}${kv('干支（立春界）', `${g.year}年 ${g.month}月 ${g.day}日`)}
+        ${kv('生肖（立春界）', g.shengXiao)}${kv('建除十二神', r.zhiXing)}${kv('月相', r.yueXiang)}
+        ${kv('上一节气', `${j.prev.name} · ${j.prev.date}`)}${kv('下一节气', `${j.next.name} · ${j.next.date}`)}
+        ${kv('二十八宿', `${r.xiu.xiu} · ${r.xiu.zheng} · ${r.xiu.animal}`)}
+        ${kv('冲煞', `${r.chong.text} · ${r.chong.sha}`)}${kv('彭祖百忌', `${r.pengZu.gan} / ${r.pengZu.zhi}`)}
+    </div><h3>吉神</h3><div>${pills(r.jiShen, 'good')}</div>
+        <h3>凶煞</h3><div>${pills(r.xiongSha, 'bad')}</div>
+        <h3>每日一卦 · ${esc(h.symbol)} ${esc(h.name)}</h3><p class="note">${esc(h.gist)}</p>`);
+    if (r.meta.boundaryNote) s += `<p class="note">${esc(r.meta.boundaryNote)}</p>`;
+    return s;
+}
+
+function renderBazi(r) {
+    const ps = r.pillars, dm = r.dayMaster, w = r.wuxing, st = r.strength, ss = r.shenSha || {};
+    const nowYear = new Date().getFullYear();
+    const cur = (r.daYun || []).find((d) => nowYear >= d.startYear && nowYear <= d.endYear);
+    const liu = (r.liuNian || []).find((d) => d.year === nowYear) || (r.liuNian || [])[0];
+    const entries = Object.entries(w.counts || {}).sort((a, b) => b[1] - a[1]);
+    const missing = entries.filter(([, v]) => v === 0).map(([k]) => k);
+    const lines = [
+        `<b>日主：</b>${esc(dm.gan)}${esc(dm.wuxing)}（${esc(dm.yinYang)}${esc(dm.wuxing)}），八字里代表「你自己」，其余七个字都围着它转`,
+        `<b>五行分布：</b>${esc(entries.map(([k, v]) => `${k}${v}`).join(' '))}${missing.length ? `，缺${esc(missing.join('、'))}` : '，五类都有'}`,
+        `<b>旺衰：</b>${esc(st.state)} —— ${esc(st.favorable)}`,
+    ];
+    if (cur) lines.push(`<b>现在的大运：</b>${esc(cur.ganZhi)}（${esc(cur.startYear)}–${esc(cur.endYear)}），传统上管这十年的主旋律`);
+    if (liu) lines.push(`<b>${esc(liu.year)} 年：</b>${esc(liu.ganZhi)} 年，十神为「${esc(liu.shiShenGan)}」${SHISHEN_KEY[liu.shiShenGan] ? `（传统上指${esc(SHISHEN_KEY[liu.shiShenGan])}）` : ''}`);
+    let s = leadCard('一句话看懂', `你是 ${dm.gan}${dm.wuxing} 日主（${dm.yinYang}${dm.wuxing}）`, lines, st.note);
+
+    let tbl = `<table><tr><th>四柱</th><th>干支</th><th>纳音</th><th>藏干 / 十神</th><th>主星</th><th>旬空</th></tr>`;
+    for (const [k, label] of [['year', '年柱'], ['month', '月柱'], ['day', '日柱'], ['hour', '时柱']]) {
+        const p = ps[k]; if (!p) continue;
+        tbl += `<tr><td>${label}</td><td><b>${esc(p.ganZhi)}</b></td><td>${esc(p.naYin)}</td>
+            <td>${esc((p.cangGan || []).map((x) => `${x.gan}(${x.shiShen})`).join('、'))}</td>
+            <td>${esc(p.shiShenGan)}</td><td>${esc(p.xunKong)}</td></tr>`;
+    }
+    tbl += '</table>';
+    s += details('专业细节（四柱、大运、神煞、调候）', `${tbl}
+        <h3>起运与交运</h3><div class="grid">${kv('起运', r.qiYun?.text || '')}${kv('交运', r.jiaoYun?.text || '')}${kv('胎元', ss.taiYuan || '')}${kv('命宫', ss.mingGong || '')}${kv('身宫', ss.shenGong || '')}</div>
+        ${r.daYun?.length ? `<h3>大运</h3><table><tr><th>干支</th><th>起止年份</th><th>起运岁数</th><th>天干十神</th></tr>${r.daYun.map((d) => `<tr><td>${esc(d.ganZhi)}</td><td>${esc(d.startYear)}–${esc(d.endYear)}</td><td>${esc(d.startAge)}</td><td>${esc(d.shiShenGan)}</td></tr>`).join('')}</table>` : ''}
+        ${r.liuNian?.length ? `<h3>流年</h3><div>${r.liuNian.map((d) => `<span class="pill">${esc(d.year)} ${esc(d.ganZhi)} ${esc(d.shiShenGan)}</span>`).join('')}</div>` : ''}
+        ${ss.stars?.length ? `<h3>神煞</h3><div>${ss.stars.map((x) => `<span class="pill ${x.type === '吉星' ? 'good' : 'bad'}">${esc(x.name)} · ${esc((x.hits || []).map((hh) => hh.pillar).join('、'))}</span>`).join('')}</div>` : ''}
+        ${r.tiaoHou ? `<h3>穷通宝鉴调候</h3><div class="grid">${kv('日干 / 季令', `${r.tiaoHou.dayGan} / ${r.tiaoHou.season}`)}${kv('喜', (r.tiaoHou.xi || []).join('、'))}${kv('忌', (r.tiaoHou.ji || []).join('、'))}</div><p class="note">${esc(r.tiaoHou.why || '')}${r.tiaoHou.source ? ` ——《${esc(r.tiaoHou.source.book)}》` : ''}</p>` : ''}
+        ${(r.zhiRelations || []).length ? `<h3>刑冲合害</h3><div>${r.zhiRelations.map((x) => `<span class="pill ${x.tone === '吉' ? 'good' : 'bad'}">${esc(x.text)}</span>`).join('')}</div>` : ''}
+        ${r.meta?.notes?.length ? `<h3>口径说明</h3><ul>${r.meta.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}`);
+
+    s += details('名词解释（日主、十神、大运、流年）', `<ul class="plain">
+        <li><b>日主：</b>日柱的天干，代表你自己。</li>
+        <li><b>十神：</b>其他字和日主之间的十种关系，用来看性格和事的倾向。本盘里出现的：${esc([...new Set([ps.year?.shiShenGan, ps.month?.shiShenGan, ps.hour?.shiShenGan].filter(Boolean))].map((n) => `${n}（${SHISHEN_KEY[n] || '传统术语'}）`).join('、'))}。</li>
+        <li><b>大运：</b>每十年一换的一段运势。</li>
+        <li><b>流年：</b>每一年的干支。</li>
+        <li><b>神煞：</b>传统命理里的附加标记（贵人、桃花、驿马等），只作参考。</li>
+    </ul>`);
+    return s;
+}
+
+function renderZiwei(r) {
+    const ming = (r.palaces || []).find((p) => p.palace === '命宫');
+    const stars = (ming?.majorStars || []).map((x) => (typeof x === 'string' ? x : x.name));
+    const kw = stars.map((n) => `<li><b>${esc(n)}：</b>${esc(STAR_KEY[n] || '')}</li>`).join('');
+    let s = leadCard('命盘一句话', `命宫在${ming?.stemBranch || '—'}，主星：${stars.length ? stars.join('、') : '无主星（空宫）'}`, [
+        `<b>命主 / 身主：</b>${esc(r.soul || '')} / ${esc(r.body || '')}`,
+        `<b>五行局：</b>${esc(r.fiveElementsClass || '')}`,
+        `<b>出生信息：</b>公历 ${esc(r.meta?.solar || '')}，农历 ${esc(r.meta?.lunar || '')}，${esc(r.meta?.hourZhi || '')}时`,
+    ], '命宫主星是紫微里最常被拿来说「性格底色」的位置，下面的关键词是传统通行说法，仅供娱乐。');
+    if (kw) s += `<div class="card"><h2>命宫主星关键词</h2><ul class="plain">${kw}</ul></div>`;
+
+    const order = ['命宫', '兄弟', '夫妻', '子女', '财帛', '疾厄', '迁移', '奴仆', '官禄', '田宅', '福德', '父母'];
+    const ps = [...(r.palaces || [])].sort((a, b) => order.indexOf(a.palace) - order.indexOf(b.palace));
+    s += details('专业细节（十二宫全盘）', `<div class="palace-grid">${ps.map((p) => `<div class="palace"><b>${esc(p.palace)} ${esc(p.stemBranch || '')}</b>
+        <div>${esc((p.majorStars || []).map((x) => (typeof x === 'string' ? x : `${x.name}(${x.brightness || ''})`)).join('、'))}</div>
+        <div class="minor">${esc((p.minorStars || []).join('、'))}</div>
+        <div class="minor">${esc((p.adjectiveStars || []).slice(0, 8).join('、'))}</div></div>`).join('')}</div>`);
+    if (r.meta?.notes?.length) s += details('口径说明', `<ul>${r.meta.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
+    return s;
+}
+
+function renderName(r) {
+    const isGen = Array.isArray(r.candidates);
+    if (isGen) {
+        const list = (r.candidates || []).map((c) => `<b>${esc(c.name)}</b> —— ${esc((c.chars || []).map((x) => `${x.char}（${x.wuxing || '未收录'}）`).join('、'))}；${esc(c.match || '')}`);
+        let s = leadCard('候选名', `按你的喜用挑了 ${(r.candidates || []).length} 个名字`, list,
+            '这些只是按五行搭配筛出来的，读音顺不顺口、寓意喜不喜欢，还要你自己把关。');
+        if (r.favor) s += details('喜用依据', `<div>${pills(r.favor.favorable || [], 'good')} ${esc(r.favor.rule || '')}</div><p class="note">${esc(r.favor.note || '')}</p>`);
+        const notes = [...(r.meta?.notes || []), ...(r.notes || [])];
+        if (notes.length) s += details('口径说明', `<ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
+        return s;
+    }
+    const chars = r.chars || [];
+    let s = leadCard('这个名字怎么样', r.meta?.name || '', [
+        `<b>逐字五行：</b>${esc(chars.map((c) => (c.wuxing ? `${c.char}（${c.wuxing}）` : `${c.char}（未收录，不计分）`)).join('、'))}`,
+        `<b>判定：</b>${esc(r.verdict?.verdict || '')} —— ${esc(r.verdict?.text || '')}`,
+    ], '名字好不好，读音、寓意、喜不喜欢比五行更重要，这里只是传统口径的参考。');
+    if (r.favor) s += details('喜用依据', `<div>${pills(r.favor.favorable || [], 'good')} ${esc(r.favor.rule || '')}</div><p class="note">${esc(r.favor.note || '')}</p>`);
+    if (r.sources?.length) s += details('口径出处', `<ul>${r.sources.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`);
+    return s;
+}
+
+function renderZeri(r) {
+    const days = r.days || [];
+    const byDate = Object.fromEntries(days.map((d) => [d.date, d]));
+    const best = r.best || [], usable = r.usable || [], avoid = r.avoid || [];
+    const bestLines = best.slice(0, 5).map((d) => {
+        const day = byDate[d];
+        return `<b>${esc(d)}</b>${day ? `（${esc(day.lunar)}，${esc(day.dayGanZhi)}日）—— ${esc(day.verdictText || '')}` : ''}`;
+    });
+    let s = leadCard(`什么时候办「${r.meta.task}」`, `${r.meta.startDate} 起 ${r.meta.days} 天：最推荐 ${best.length} 天，可以考虑 ${usable.length} 天，不建议 ${avoid.length} 天`,
+        bestLines.length ? bestLines : ['这段时间里没有特别推荐的日子，可以把范围放宽再筛。'], r.meta.ruleNote);
+    const rows = days.filter((d) => d.verdict === '推荐' || d.verdict === '可用').slice(0, 20);
+    s += details('专业细节（全部日期与打分理由）', `<table><tr><th>日期</th><th>农历</th><th>干支</th><th>建除</th><th>冲</th><th>判定</th><th>理由</th></tr>${rows.map((d) => `<tr>
+        <td>${esc(d.date)}</td><td>${esc(d.lunar)}</td><td>${esc(d.dayGanZhi)}</td><td>${esc(d.zhiXing)}</td><td>${esc(d.chong)}</td>
+        <td><span class="pill ${d.verdict === '推荐' ? 'good' : 'mid'}">${esc(d.verdict)}</span></td><td>${esc((d.reasons || []).join('；'))}</td></tr>`).join('') || '<tr><td colspan="7">无符合条件日期</td></tr>'}</table>
+        ${avoid.length ? `<h3>回避的日子（${avoid.length} 天）</h3><div>${avoid.map((a) => `<span class="pill bad">${esc(a)}</span>`).join('')}</div>` : ''}`);
+    return s;
+}
+
+const RENDER = { almanac: renderAlmanac, bazi: renderBazi, ziwei: renderZiwei, name: renderName, zeri: renderZeri };
+
+function collect(form) {
+    const args = {};
+    for (const el of form.elements) {
+        if (!el.name) continue;
+        args[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+    }
+    const d = args.date;
+    if (d) { const { y, m, d: day } = dateParts(d); args.year = y; args.month = m; args.day = day; }
+    return args;
+}
+
+// ---------- 输入记忆（localStorage） ----------
+const LS_PREFIX = 'xuanji:form:';
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* 隐私模式忽略 */ } };
+
+function saveForm(form) {
+    const data = {};
+    for (const el of form.elements) {
+        if (!el.name) continue;
+        data[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+    }
+    lsSet(LS_PREFIX + form.dataset.form, JSON.stringify(data));
+}
+function restoreForm(form) {
+    const raw = lsGet(LS_PREFIX + form.dataset.form);
+    if (!raw) return false;
+    try {
+        const data = JSON.parse(raw);
+        for (const [k, v] of Object.entries(data)) {
+            const el = form.querySelector(`[name="${String(k).replace(/["\\]/g, '\\$&')}"]`);
+            if (!el) continue;
+            if (el.type === 'checkbox') el.checked = !!v;
+            else if (v !== undefined && v !== null) el.value = String(v);
+        }
+        return true;
+    } catch { return false; }
+}
+
+// ---------- 复制结果 ----------
+function addToolbar(box) {
+    const bar = document.createElement('div');
+    bar.className = 'toolbar';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ghost small';
+    btn.textContent = '复制这段结果';
+    btn.addEventListener('click', async () => {
+        const text = box.innerText.trim();
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(text);
+            else {
+                const ta = document.createElement('textarea');
+                ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+                document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
+            }
+            btn.textContent = '已复制 ✓';
+        } catch { btn.textContent = '复制失败，请手动选中'; }
+        setTimeout(() => { btn.textContent = '复制这段结果'; }, 1800);
+    });
+    bar.append(btn);
+    box.append(bar);
+}
+
+// ---------- 运行 ----------
+let activeMore = null;
+
+async function run(form, box, action, renderFn) {
+    const act = action || form.dataset.form;
+    const btn = form.querySelector('button[type=submit]');
+    if (btn) btn.disabled = true;
+    box.innerHTML = '<p class="note loading">算着…</p>';
+    try {
+        const res = await window.Xuanji.run(act, collect(form));
+        if (!res || !res.ok) { showError(box, res); return; }
+        const render = renderFn || RENDER[act] || (act.startsWith('name') ? renderName : null);
+        box.innerHTML = render ? render(res.result) : '';
+        addToolbar(box);
+        saveForm(form);
+        syncUrl(form, act);
+    } catch (e) {
+        showError(box, { error: (e && e.message) || String(e) });
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+// ---------- URL 同步与分享 ----------
+function syncUrl(form, act) {
+    try {
+        const p = new URLSearchParams();
+        p.set('tab', currentTab);
+        if (currentTab === 'more' && form.dataset.form) p.set('more', form.dataset.form);
+        for (const [k, v] of Object.entries(collect(form))) {
+            if (k === 'year' || k === 'month' || k === 'day') continue;
+            if (v === '' || v === false || v === undefined) continue;
+            p.set(k, String(v));
+        }
+        history.replaceState(null, '', `${location.pathname}?${p.toString()}${location.hash}`);
+    } catch { /* 忽略 */ }
+}
+
+// ---------- 标签页（含无障碍键盘） ----------
+let currentTab = 'almanac';
+const TAB_KEYS = () => $$('#tabs button').map((b) => b.dataset.tab);
+
+function setTab(key, focus = false) {
+    const tabs = $$('#tabs button');
+    const target = tabs.find((b) => b.dataset.tab === key) || tabs[0];
+    currentTab = target.dataset.tab;
+    tabs.forEach((b) => {
+        const on = b === target;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', String(on));
+        b.tabIndex = on ? 0 : -1;
+    });
+    $$('.panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${currentTab}`));
+    if (focus) target.focus();
+    try { history.replaceState(null, '', `${location.pathname}${location.search}#${currentTab}`); } catch { /* 忽略 */ }
+    if (currentTab === 'ziwei' && window.Xuanji.ensureZiwei) window.Xuanji.ensureZiwei().catch(() => {});
+}
+
+// ---------- 更多模块 ----------
+function initMore() {
+    const list = window.XuanjiMore || [];
+    const chips = $('#more-chips');
+    const form = $('#more-form');
+    const box = $('#out-more');
+    if (!chips || !form) return;
+    const select = (mod) => {
+        activeMore = mod;
+        $$('#more-chips button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.more === mod.key)));
+        form.innerHTML = `${mod.hint ? `<p class="note">${esc(mod.hint)}</p>` : ''}${mod.form}
+            <div class="row"><button type="submit">算一下</button></div>`;
+        form.dataset.form = mod.key;
+        restoreForm(form);
+        box.innerHTML = '';
+    };
+    list.forEach((mod) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip';
+        b.dataset.more = mod.key;
+        b.textContent = mod.label;
+        b.setAttribute('aria-pressed', 'false');
+        b.addEventListener('click', () => select(mod));
+        chips.append(b);
+    });
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!activeMore) return;
+        run(form, box, activeMore.key, activeMore.render);
+    });
+    if (list.length) {
+        const wantMore = new URLSearchParams(location.search).get('more');
+        select(list.find((m) => m.key === wantMore) || list[0]);
+    }
+}
+
+// ---------- 初始化 ----------
+async function init() {
+    const metaRes = window.Xuanji.run('meta');
+    if (!metaRes || !metaRes.ok) throw new Error((metaRes && metaRes.error) || '引擎初始化失败');
+    const meta = metaRes.result || metaRes;
+    $('#meta-line').textContent = `本地字库 ${meta.charWuxingCount} 字 · 候选字 ${meta.candidateCharCount} 字 · 支持 ${meta.tasks.length} 类择日事项 · 离线可用`;
+
+    $$('select[name=hour]').forEach((sel) => {
+        for (let h = 0; h < 24; h++) {
+            const o = document.createElement('option'); o.value = h;
+            o.textContent = `${String(h).padStart(2, '0')}:00（${ZHI[(h + 1) % 12]}时）`;
+            sel.append(o);
+        }
+    });
+    $$('#city-select, .city-select').forEach((sel) => {
+        meta.cities.forEach((c) => { const o = document.createElement('option'); o.value = c; o.textContent = c; sel.append(o); });
+    });
+    meta.tasks.forEach((t) => { const o = document.createElement('option'); o.value = t; o.textContent = t; $('#zeri-task').append(o); });
+    SEX.forEach((s) => { const o = document.createElement('option'); o.value = s; o.textContent = s; $('select[name=shengXiao]').append(o); });
+
+    $('#almanac-date').value = today();
+    $('#bazi-date').value = '1990-08-16';
+    $('#ziwei-date').value = '1990-08-16';
+    $('#zeri-start').value = today();
+
+    // 标签页
+    $$('#tabs button').forEach((btn) => {
+        btn.addEventListener('click', () => setTab(btn.dataset.tab));
+        btn.addEventListener('keydown', (e) => {
+            const keys = TAB_KEYS();
+            const i = keys.indexOf(btn.dataset.tab);
+            if (e.key === 'ArrowRight') { e.preventDefault(); setTab(keys[(i + 1) % keys.length], true); }
+            else if (e.key === 'ArrowLeft') { e.preventDefault(); setTab(keys[(i - 1 + keys.length) % keys.length], true); }
+            else if (e.key === 'Home') { e.preventDefault(); setTab(keys[0], true); }
+            else if (e.key === 'End') { e.preventDefault(); setTab(keys[keys.length - 1], true); }
+        });
+    });
+
+    // 起名子标签
+    $$('.subtabs button').forEach((btn) => btn.addEventListener('click', () => {
+        $$('.subtabs button').forEach((b) => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
+        btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
+        $$('#panel-name .form').forEach((f) => f.classList.toggle('hidden', f.dataset.form !== btn.dataset.sub));
+        $('#out-name').innerHTML = '';
+    }));
+    const nameForm = $('[data-form=nameAssess]');
+    const toggleBirth = () => nameForm.querySelector('.birth-extra').style.opacity = nameForm.querySelector('[name=withBirth]').checked ? '1' : '.45';
+    nameForm.querySelector('[name=withBirth]').addEventListener('change', toggleBirth);
+    toggleBirth();
+    $('#almanac-today').addEventListener('click', () => { $('#almanac-date').value = today(); run($('[data-form=almanac]'), $('#out-almanac')); });
+
+    $$('form[data-form]').forEach((form) => {
+        if (form.dataset.form === '__more') return;
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const action = form.dataset.form;
+            const box = action.startsWith('name') ? $('#out-name') : $(`#out-${action}`);
+            run(form, box, action);
+        });
+    });
+
+    // 恢复上次输入
+    $$('form[data-form]').forEach((f) => { if (f.dataset.form !== '__more') restoreForm(f); });
+    initMore();
+
+    // 首次渲染黄历（若 URL 指定了别的 tab 则按 URL）
+    const params = new URLSearchParams(location.search);
+    const tabFromUrl = params.get('tab') || location.hash.replace(/^#/, '');
+    if (tabFromUrl && TAB_KEYS().includes(tabFromUrl)) setTab(tabFromUrl);
+    else run($('[data-form=almanac]'), $('#out-almanac'));
+
+    if (params.has('tab') && params.size > 1) {
+        const form = currentTab === 'more' ? $('#more-form') : $(`[data-form=${currentTab}]`);
+        if (form) {
+            for (const [k, v] of params) {
+                if (k === 'tab') continue;
+                const el = form.querySelector(`[name="${k}"]`);
+                if (!el) continue;
+                if (el.type === 'checkbox') el.checked = v === 'true' || v === '1';
+                else el.value = v;
+            }
+            const box = currentTab === 'more' ? $('#out-more') : currentTab.startsWith('name') ? $('#out-name') : $(`#out-${currentTab}`);
+            run(form, box, currentTab, currentTab === 'more' && activeMore ? activeMore.render : undefined);
+        }
+    }
+
+    // 口径与出处
+    const citeRes = window.Xuanji.run('citations', {});
+    if (citeRes && citeRes.ok && citeRes.result && citeRes.result.items) {
+        const items = citeRes.result.items;
+        const footer = $('footer');
+        if (footer && items.length) {
+            const d = document.createElement('details');
+            d.className = 'more';
+            d.innerHTML = `<summary>口径与出处（${items.length} 条）</summary><ul class="plain">${items.map((c) => `<li><b>《${esc(c.book)}》</b>（${esc(c.kind)}）${esc(c.quote)}<br><span class="note">${esc(c.note || '')}</span></li>`).join('')}</ul>`;
+            footer.append(d);
+        }
+    }
+
+    // Service Worker（离线可用）
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+}
+
+init().catch((err) => {
+    const box = document.getElementById('out-almanac');
+    if (box) box.innerHTML = `<div class="error">初始化失败：${esc((err && err.message) || err)}</div>`;
+});

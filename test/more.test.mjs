@@ -1,0 +1,187 @@
+// test/more.test.mjs — 跑法：cd /workspace/xuanji-fun && node test/more.test.mjs
+// 覆盖：src/more.js 的 12 个 handler（最小合法参数 + 经 web/more.js 的 collect 再跑一遍），
+//       以及 web/more.js 的结构（key/form/render），不依赖 jsdom（用 window shim + new Function）。
+
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+import { moreHandlers } from '../src/more.js';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const root = resolve(__dirname, '..');
+
+const KEYS = ['liuyao', 'meihua', 'qimen', 'daliuren', 'tarot', 'chenggu', 'xiaoliuren', 'fengshui', 'match', 'mbti', 'trend', 'numerology'];
+
+// ── 最小合法参数（直接给 handler） ──
+const mbtiAnswers = Array.from({ length: 24 }, (_, i) => (i % 2 === 0 ? '0' : '1'));
+const handlerArgs = {
+    liuyao: { nums: '7,8,7,9,8,7' },
+    meihua: { mode: 'time', date: '2026-12-30', hour: '14' },
+    qimen: { date: '2026-12-30', hour: '14' },
+    daliuren: { date: '2026-12-30', hour: '14' },
+    tarot: { spread: '1' },
+    chenggu: { date: '1990-08-16', hour: '9' },
+    xiaoliuren: { mode: 'number', num1: '3', num2: '5', num3: '7' },
+    fengshui: { date: '1990-08-16', gender: 'male' },
+    match: { dateA: '1990-08-16', dateB: '1992-03-05' },
+    mbti: { answers: mbtiAnswers },
+    trend: { date: '1990-08-16', gender: 'male', toAge: '30' },
+    numerology: { date: '1990-08-16' },
+};
+
+// ── 模拟表单控件值（经 collect 再交给 handler） ──
+const mbtiForm = {};
+for (let i = 1; i <= 24; i += 1) mbtiForm[`q${i}`] = i % 2 === 1 ? '0' : '1';
+const formValues = {
+    liuyao: { mode: 'numbers', date: '', nums: '7,8,7,9,8,7', coins: '', question: '' },
+    meihua: { mode: 'time', date: '2026-12-30', hour: '14', num1: '', num2: '', question: '' },
+    qimen: { date: '2026-12-30', hour: '14' },
+    daliuren: { date: '2026-12-30', hour: '14' },
+    tarot: { spread: '1', deck: 'major', date: '', question: '' },
+    chenggu: { date: '1990-08-16', hour: '9' },
+    xiaoliuren: { mode: 'number', date: '', hour: '', num1: '3', num2: '5', num3: '7', question: '' },
+    fengshui: { date: '1990-08-16', gender: 'male', fortuneYear: '' },
+    match: { dateA: '1990-08-16', hourA: '', labelA: '', dateB: '1992-03-05', hourB: '', labelB: '' },
+    mbti: mbtiForm,
+    trend: { date: '1990-08-16', hour: '', gender: 'male', toAge: '30' },
+    numerology: { date: '1990-08-16' },
+};
+
+let total = 0;
+let failed = 0;
+const failures = [];
+function check(cond, label) {
+    total += 1;
+    if (!cond) {
+        failed += 1;
+        failures.push(label);
+        console.log('  FAIL ' + label);
+    }
+}
+function isPlainObject(v) {
+    return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+// ── 1. src/more.js handler ────────────────────────────────────────
+console.log('== src/more.js handlers ==');
+check(JSON.stringify(Object.keys(moreHandlers).sort()) === JSON.stringify(KEYS.slice().sort()),
+    'moreHandlers 的 key 正好是 12 个规定模块（实际：' + Object.keys(moreHandlers).join(',') + '）');
+
+const results = {};
+for (const key of KEYS) {
+    const fn = moreHandlers[key];
+    check(typeof fn === 'function', `${key}: handler 是函数`);
+    if (typeof fn !== 'function') continue;
+
+    let result;
+    let error;
+    try { result = fn(handlerArgs[key]); } catch (e) { error = e; }
+    check(!error, `${key}: 最小合法参数不抛错` + (error ? `（实际：${error.message}）` : ''));
+    check(isPlainObject(result) && Object.keys(result).length > 0, `${key}: 返回非空对象`);
+    if (result) results[key] = result;
+}
+
+// ── 2. web/more.js 结构 + collect 集成 + render ───────────────────
+console.log('== web/more.js entries ==');
+
+const UI = {
+    esc(v) {
+        return String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, (c) => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+        }[c]));
+    },
+    kv(k, v) { return `<div class="kv"><b>${UI.esc(k)}</b>${UI.esc(v)}</div>`; },
+    card(title, body) { return `<div class="card"><h2>${UI.esc(title)}</h2>${body}</div>`; },
+    pills(list, cls) {
+        return (list || []).map((x) => `<span class="pill ${cls || ''}">${UI.esc(x)}</span>`).join('');
+    },
+    leadCard(title, big, lines, note) {
+        return `<div class="card lead"><div class="lead-title">${UI.esc(title)}</div>` +
+            `<div class="lead-big">${UI.esc(big)}</div>` +
+            (lines || []).map((l) => `<p>${l}</p>`).join('') +
+            `<div class="lead-note">${UI.esc(note)}</div></div>`;
+    },
+    details(title, body) {
+        return `<details class="more"><summary>${UI.esc(title)}</summary>${body}</details>`;
+    },
+};
+
+const windowShim = { XuanjiUI: UI };
+const code = readFileSync(resolve(root, 'web/more.js'), 'utf8');
+// eslint-disable-next-line no-new-func
+new Function('window', code)(windowShim);
+const entries = windowShim.XuanjiMore;
+
+check(Array.isArray(entries), 'web/more.js 定义了 window.XuanjiMore 数组');
+if (Array.isArray(entries)) {
+    const keys = entries.map((e) => e && e.key);
+    check(keys.length === 12, `XuanjiMore 有 12 条（实际 ${keys.length}）`);
+    check(JSON.stringify(keys.slice().sort()) === JSON.stringify(KEYS.slice().sort()),
+        'XuanjiMore 的 key 与 moreHandlers 完全一致（实际：' + keys.join(',') + '）');
+
+    const byKey = new Map(entries.map((e) => [e.key, e]));
+    for (const key of KEYS) {
+        const entry = byKey.get(key);
+        check(!!entry, `${key}: XuanjiMore 里有条目`);
+        if (!entry) continue;
+        check(typeof entry.label === 'string' && entry.label.length > 0, `${key}: label 非空`);
+        check(typeof entry.form === 'string' && entry.form.trim().length > 0, `${key}: form 非空`);
+        check(/name="/.test(entry.form || ''), `${key}: form 里的控件带 name`);
+        check(typeof entry.render === 'function', `${key}: render 是函数`);
+        check(typeof entry.collect === 'function', `${key}: collect 是函数`);
+
+        // collect → handler 集成
+        if (typeof entry.collect === 'function' && typeof moreHandlers[key] === 'function') {
+            let collected;
+            let err2;
+            try {
+                collected = entry.collect(formValues[key]);
+                const again = moreHandlers[key](collected);
+                check(isPlainObject(again) && Object.keys(again).length > 0, `${key}: collect 出来的 args 能跑通 handler`);
+            } catch (e) { err2 = e; }
+            check(!err2, `${key}: collect 不抛错` + (err2 ? `（实际：${err2.message}）` : ''));
+            check(isPlainObject(collected), `${key}: collect 返回对象`);
+        }
+
+        // render(sampleResult)
+        const sample = results[key];
+        if (typeof entry.render === 'function' && sample) {
+            let html;
+            let err3;
+            try { html = entry.render(sample); } catch (e) { err3 = e; }
+            check(!err3, `${key}: render 不抛错` + (err3 ? `（实际：${err3.message}）` : ''));
+            check(typeof html === 'string' && html.trim().length > 0, `${key}: render 返回非空字符串`);
+            check(typeof html === 'string' && html.includes('card'), `${key}: render 结果含 card 样式`);
+            check(typeof html === 'string' && html.includes('details'), `${key}: render 结果含可折叠细节`);
+        } else {
+            check(false, `${key}: 缺少 sample 结果或 render，无法验证`);
+        }
+    }
+}
+
+// ── 3. 报错路径：缺必填要抛中文错误，不能静默编造 ─────────────────
+console.log('== error paths ==');
+const shouldThrow = [
+    ['qimen 缺时辰', () => moreHandlers.qimen({ date: '2026-12-30' })],
+    ['liuyao 缺六个数', () => moreHandlers.liuyao({})],
+    ['mbti 只答 5 题', () => moreHandlers.mbti({ answers: [0, 1, 0, 1, 0] })],
+    ['tarot 三张牌没写问题', () => moreHandlers.tarot({ spread: '3' })],
+    ['fengshui 缺性别', () => moreHandlers.fengshui({ date: '1990-08-16' })],
+    ['trend 日期格式不对', () => moreHandlers.trend({ date: '1990/08/16', gender: 'male' })],
+    ['numerology 缺日期', () => moreHandlers.numerology({})],
+];
+for (const [label, run] of shouldThrow) {
+    let threw = false;
+    let message = '';
+    try { run(); } catch (e) { threw = true; message = e.message || ''; }
+    check(threw, `${label}: 抛错`);
+    check(threw && /[\u4e00-\u9fa5]/.test(message), `${label}: 错误信息是中文（实际：${message || '未抛错'}）`);
+}
+
+// ── 结果 ─────────────────────────────────────────────────────────
+console.log(`more: ${total - failed}/${total} passed`);
+if (failed > 0) {
+    console.log('失败项：');
+    for (const f of failures) console.log('  - ' + f);
+    process.exit(1);
+}

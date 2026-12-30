@@ -66,3 +66,37 @@ details.more { background: var(--card); border: 1px solid var(--line); border-ra
 details.more summary { cursor: pointer; color: var(--muted); font-size: 13px; user-select: none; }
 details.more[open] summary { margin-bottom: 12px; color: var(--gold); }
 details.more h3 { margin: 14px 0 8px; font-size: 14px; color: var(--ink); }
+
+/* 跳过链接 / 焦点可见 */
+.skip { position: absolute; left: -9999px; top: 0; background: var(--gold); color: #17141d; padding: 8px 14px; border-radius: 0 0 8px 0; z-index: 10; }
+.skip:focus { left: 0; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* 更多功能 chips */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.chip { background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer; transition: .15s; }
+.chip:hover { color: var(--ink); border-color: #55506d; }
+.chip[aria-pressed="true"] { background: #332c3f; color: var(--gold); border-color: var(--gold); }
+
+/* 结果工具条 */
+.toolbar { display: flex; gap: 8px; margin: -4px 0 14px; }
+button.small { font-size: 12px; padding: 6px 12px; }
+button.ghost:hover { color: var(--ink); border-color: #55506d; }
+
+/* 加载中 */
+.note.loading { color: var(--gold); }
+
+/* 移动端与触屏 */
+@media (max-width: 640px) {
+  .tabs { gap: 6px; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 10px; -webkit-overflow-scrolling: touch; }
+  .tabs button { flex: 0 0 auto; padding: 8px 12px; font-size: 13px; }
+  .form { padding: 14px; }
+  .row { gap: 10px; }
+  label { flex: 1 1 100%; }
+  button[type=submit], button.ghost { flex: 1 1 auto; }
+  .card { padding: 14px; }
+  .big { font-size: 17px; }
+  .grid { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+  table { display: block; overflow-x: auto; white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

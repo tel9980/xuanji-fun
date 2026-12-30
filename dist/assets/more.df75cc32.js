@@ -1,0 +1,744 @@
+// web/more.js — 「更多」页 12 个模块的浏览器端描述（表单 + 渲染）。
+// 非 ES module：IIFE 定义 window.XuanjiMore；由宿主 web/ui.js 读取。
+// 约定：render(result) 返回 HTML 字符串；UI 帮助函数在函数体内懒取 window.XuanjiUI。
+(function () {
+    'use strict';
+
+    var ZHI = '子丑寅卯辰巳午未申酉戌亥';
+
+    // 时辰下拉：0–23 点，标注对应地支（与 web/ui.js 的 ZHI[(h+1)%12] 一致）。
+    var HOUR_OPTIONS = Array.from({ length: 24 }, function (_, h) {
+        var label = String(h).padStart(2, '0') + ':00（' + ZHI[(h + 1) % 12] + '时）';
+        return '<option value="' + h + '">' + label + '</option>';
+    }).join('');
+    var HOUR_SELECT = '<option value="">（不指定）</option>' + HOUR_OPTIONS;
+
+    // MBTI 24 题（与 engine/mbti.js QUESTIONS 同序同文；A 选项=0、B 选项=1）。
+    var MBTI_QUESTIONS = [
+        ['聚会散场后，你通常觉得：', '充了电、更精神', '有点累、想独处静静'],
+        ['遇到新鲜事，你更倾向于先：', '说出来、找人聊', '在心里琢磨'],
+        ['周末理想状态是：', '约朋友出去玩', '自己待着做喜欢的事'],
+        ['思考问题时你更习惯：', '边说边理清', '先想清楚再开口'],
+        ['在人群里待久了你会：', '如鱼得水', '想找角落透口气'],
+        ['认识新人，你一般：', '主动搭话不怯场', '等别人先开口'],
+        ['接收信息时你更信任：', '眼前事实与细节', '背后的含义与关联'],
+        ['读一段说明，你更在意：', '步骤对不对、能不能照做', '它想解决什么根本问题'],
+        ['你更喜欢的表达是：', '就事论事、给具体例子', '打比方、讲大方向'],
+        ['展望未来你更容易：', '落到可执行的计划', '先构想各种可能性'],
+        ['你更看重：', '经验和可靠的做法', '新点子和灵感'],
+        ['听人讲话，你常先抓：', '字面意思', '弦外之音'],
+        ['做决定时你更看重：', '逻辑与对错', '人情与和谐'],
+        ['朋友向你倒苦水，你先：', '帮 ta 分析怎么解决', '先共情、陪着 ta'],
+        ['被批评时你第一反应是：', '他说得有没有道理', '他是不是针对我'],
+        ['你更受不了：', '不讲逻辑的人', '冷冰冰伤人的人'],
+        ['写评价你偏好：', '直说优缺点', '先肯定再委婉提'],
+        ['团队里你更像：', '把事做对的把关者', '照顾气氛的粘合剂'],
+        ['出门旅行你更爱：', '提前定好行程', '到了再说、随机应变'],
+        ['面对 deadline 你通常：', '早早做完才安心', '最后冲刺也出得来'],
+        ['你的书桌/桌面：', '分类收纳有秩序', '乱但有我的逻辑'],
+        ['新计划你更想：', '先定目标再排期', '先开干再调整'],
+        ['你更喜欢的生活是：', '有安排、可控', '留白、有弹性'],
+        ['收到任务你先：', '拆步骤列清单', '先摸着石头过河'],
+    ];
+
+    // 每个维度两极（与引擎 DIMENSIONS.poles 同序）。
+    var MBTI_POLES = { EI: ['E', 'I'], SN: ['S', 'N'], TF: ['T', 'F'], JP: ['J', 'P'] };
+
+    // ── UI 帮助函数（懒取，render 里才用） ──────────────────────────
+    function ui() {
+        var U = window.XuanjiUI;
+        if (!U) throw new Error('页面缺少 UI 帮助函数（window.XuanjiUI），无法渲染结果');
+        return U;
+    }
+
+    function esc(v) {
+        return ui().esc(v);
+    }
+
+    /** 把二维数组渲染成表格（单元格全部转义）。 */
+    function table(headers, rows) {
+        var U = ui();
+        var head = '<thead><tr>' + headers.map(function (h) { return '<th>' + U.esc(h) + '</th>'; }).join('') + '</tr></thead>';
+        var body = '<tbody>' + rows.map(function (r) {
+            return '<tr>' + r.map(function (c) {
+                return '<td>' + U.esc(c === undefined || c === null ? '—' : c) + '</td>';
+            }).join('') + '</tr>';
+        }).join('') + '</tbody>';
+        return '<table>' + head + body + '</table>';
+    }
+
+    /** 从 form 里按 name 取一个控件值；form 可以是 <form>，也可以是普通对象。 */
+    function val(form, name) {
+        if (!form) return '';
+        if (form.elements && form.elements[name] !== undefined) {
+            var el = form.elements[name];
+            if (el && typeof el === 'object' && 'value' in el) return el.value == null ? '' : String(el.value);
+            if (typeof el === 'string') return el;
+        }
+        if (typeof form.querySelector === 'function') {
+            var q = form.querySelector('[name="' + name + '"]');
+            if (q) return q.value == null ? '' : String(q.value);
+        }
+        var v = form[name];
+        return v == null ? '' : String(v);
+    }
+
+    function list(arr, sep) {
+        return (arr || []).filter(function (x) { return x !== undefined && x !== null && x !== ''; }).join(sep || '、') || '—';
+    }
+
+    // ── 12 个模块 ────────────────────────────────────────────────────
+    window.XuanjiMore = [
+        // 1. 六爻
+        {
+            key: 'liuyao',
+            label: '六爻',
+            hint: '摇六次硬币成一卦，看这件事的成与不成',
+            form:
+                '<div class="row">' +
+                    '<label>起卦方式 <select name="mode">' +
+                        '<option value="numbers">报六个数（6/7/8/9）</option>' +
+                        '<option value="coins">掷币记录（背/字）</option>' +
+                    '</select></label>' +
+                    '<label>起卦日期（可留空＝今天） <input type="date" name="date"></label>' +
+                '</div>' +
+                '<div class="row">' +
+                    '<label>六个数（自下而上：初爻→上爻） <input type="text" name="nums" placeholder="7,8,7,9,8,7"></label>' +
+                    '<label>或掷币记录（六次×三枚，共 18 个背/字） <input type="text" name="coins" placeholder="背背背 背背字 背字字 背背背 背字字 背背字"></label>' +
+                '</div>' +
+                '<label>所问何事（写具体点，方便定用神） <input type="text" name="question" placeholder="例如：这次面试能不能过"></label>',
+            collect: function (form) {
+                return {
+                    mode: val(form, 'mode'),
+                    date: val(form, 'date'),
+                    nums: val(form, 'nums'),
+                    coins: val(form, 'coins'),
+                    question: val(form, 'question'),
+                };
+            },
+            render: function (r) {
+                var U = ui();
+                var meta = r.meta || {};
+                var ben = r.ben || {};
+                var lines = [];
+                lines.push('本卦 <b>' + esc(ben.name) + '</b>（' + esc(ben.kingWen || '') + '）：' + esc(ben.gist || ''));
+                if (r.bian) lines.push('变卦 <b>' + esc(r.bian.name) + '</b>：' + esc(r.bian.gist || ''));
+                if (r.shiYing) {
+                    lines.push('世爻在' + esc(r.shiYing.shiName) + '、应爻在' + esc(r.shiYing.yingName) + '——「世」代表你自己，「应」代表对方或所问之事');
+                }
+                var moving = r.moving || [];
+                lines.push(moving.length
+                    ? '有 ' + moving.length + ' 个动爻（' + list(moving.map(function (m) { return m.name; })) + '），事情在变'
+                    : '六爻都不动，局面比较稳');
+                if (r.yongShen) {
+                    if (r.yongShen.found) {
+                        lines.push('用神取' + esc(list(r.yongShen.targets)) + '，' + esc(r.yongShen.note || ''));
+                    } else {
+                        lines.push('用神没定位出来：' + esc(r.yongShen.reason || '问题描述不够具体，可以写得更明确些'));
+                    }
+                }
+                var body = U.leadCard('六爻 · 所问：' + (meta.question || '（未写）'), esc(ben.name) + ' · ' + esc(ben.kingWen || ''),
+                    lines, r.disclaimer || '起卦日期：' + (meta.solarText || '今天'));
+
+                var detail = '';
+                detail += '<h3>六爻明细</h3>' + table(
+                    ['爻位', '六神', '纳甲', '六亲', '阴阳', '动', '世应', '旺衰'],
+                    (r.lines || []).map(function (l) {
+                        return [
+                            l.name, l.liushen, l.ganZhi, l.liuqin,
+                            l.yinYang === 1 ? '阳' : '阴',
+                            l.moving ? '动' : '',
+                            l.isShi ? '世' : (l.isYing ? '应' : ''),
+                            l.wangShuai,
+                        ];
+                    })
+                );
+                if (moving.length) {
+                    detail += '<h3>动爻变化</h3>' + table(['爻位', '动爻', '六亲', '变出', '变出六亲', '生克'],
+                        moving.map(function (m) { return [m.name, m.ganZhi, m.liuqin, m.to, m.toLiuqin, m.rel]; }));
+                }
+                if (r.guaTi) {
+                    detail += '<h3>卦体</h3>' + table(['项目', '值'], [
+                        ['所属宫', r.guaTi.palace + '（' + r.guaTi.palaceWuxing + '）'],
+                        ['卦性', r.guaTi.gen],
+                        ['世 / 应', r.guaTi.shiName + ' / ' + r.guaTi.yingName],
+                        ['动爻数', r.guaTi.movingCount],
+                        ['备注', r.guaTi.note],
+                    ]);
+                }
+                if (r.liuqinGuide) {
+                    detail += '<h3>六亲白话</h3>' + table(['六亲', '白话'], Object.keys(r.liuqinGuide).map(function (k) {
+                        return [k, r.liuqinGuide[k]];
+                    }));
+                }
+                if (r.yongShen && r.yongShen.lines && r.yongShen.lines.length) {
+                    detail += '<h3>用神落点</h3>' + table(['爻位', '六亲', '干支', '旺衰', '旬空'],
+                        r.yongShen.lines.map(function (l) { return [l.name, l.liuqin, l.ganZhi, l.wangShuai, l.xunKong]; }));
+                }
+                detail += '<h3>时间与起卦</h3>' + table(['项目', '值'], [
+                    ['起卦日期（公历）', meta.solarText],
+                    ['农历', meta.lunarText],
+                    ['节气', meta.jieQi],
+                    ['月建', meta.yueJian ? meta.yueJian.ganZhi + '（' + meta.yueJian.zhi + '月，' + meta.yueJian.wuxing + '）' : ''],
+                    ['日辰', meta.riChen ? meta.riChen.ganZhi + '（' + meta.riChen.wuxing + '）' : ''],
+                    ['起卦方式', meta.mode === 'coins' ? '掷币' : '报数'],
+                    ['取数来源', meta.tossSource],
+                ]);
+                if (meta.notes && meta.notes.length) detail += '<p>' + esc(meta.notes.join('；')) + '</p>';
+                return body + U.details('原始卦象与技术细节', detail);
+            },
+        },
+
+        // 2. 梅花易数
+        {
+            key: 'meihua',
+            label: '梅花易数',
+            hint: '按时间或两个数起卦，看体用生克断吉凶',
+            form:
+                '<div class="row">' +
+                    '<label>起卦方式 <select name="mode">' +
+                        '<option value="time">按时间起卦</option>' +
+                        '<option value="number">报两个数起卦</option>' +
+                    '</select></label>' +
+                    '<label>日期（时间起卦用，可留空＝今天） <input type="date" name="date"></label>' +
+                    '<label>时辰（可留空＝此刻） <select name="hour">' + HOUR_SELECT + '</select></label>' +
+                '</div>' +
+                '<div class="row">' +
+                    '<label>第一个数（报数起卦用） <input type="number" name="num1" min="1" placeholder="如 17"></label>' +
+                    '<label>第二个数 <input type="number" name="num2" min="1" placeholder="如 28"></label>' +
+                '</div>' +
+                '<label>所问何事 <input type="text" name="question" placeholder="例如：这个项目能不能成"></label>',
+            collect: function (form) {
+                return {
+                    mode: val(form, 'mode'),
+                    date: val(form, 'date'),
+                    hour: val(form, 'hour'),
+                    num1: val(form, 'num1'),
+                    num2: val(form, 'num2'),
+                    question: val(form, 'question'),
+                };
+            },
+            render: function (r) {
+                var U = ui();
+                var meta = r.meta || {};
+                var gua = r.gua || {};
+                var t = r.tiYong || {};
+                var ben = gua.ben || {};
+                var lines = [];
+                lines.push('本卦 <b>' + esc(ben.name) + '</b>（上' + esc(ben.upper) + '下' + esc(ben.lower) + '）：' + esc(ben.gist || ''));
+                lines.push('体卦（代表你自己）是' + esc(t.ti ? t.ti.name : '') + '，五行' + esc(t.ti ? t.ti.wuxing : '') +
+                    '；用卦（代表所问之事）是' + esc(t.yong ? t.yong.name : '') + '，五行' + esc(t.yong ? t.yong.wuxing : ''));
+                lines.push(esc(t.relation || '') + '：' + esc(t.text || ''));
+                if (gua.movingYao) lines.push('动爻在第 ' + esc(gua.movingYao) + ' 爻（' + esc(gua.movingWen || '') + '），所以有变卦');
+                if (gua.bian) lines.push('变卦 <b>' + esc(gua.bian.name) + '</b>：' + esc(gua.bian.gist || ''));
+                var body = U.leadCard('梅花易数 · 所问：' + (meta.question || '（未写）'),
+                    esc(t.level || '') + '（' + esc(t.relation || '') + '）', lines, r.disclaimer || '');
+                var detail = '';
+                detail += '<h3>三卦</h3>' + table(['卦', '名称', '上卦', '下卦', '一句话'], [
+                    ['本卦', ben.name, ben.upper, ben.lower, ben.gist],
+                    ['互卦', gua.hu ? gua.hu.name : '—', gua.hu ? gua.hu.upper : '—', gua.hu ? gua.hu.lower : '—', gua.hu ? gua.hu.gist : '—'],
+                    ['变卦', gua.bian ? gua.bian.name : '—', gua.bian ? gua.bian.upper : '—', gua.bian ? gua.bian.lower : '—', gua.bian ? gua.bian.gist : '—'],
+                ]);
+                detail += '<h3>体用</h3>' + table(['项目', '值'], [
+                    ['体卦', t.ti ? t.ti.name + '（' + t.ti.wuxing + '，' + t.ti.position + '）' : '—'],
+                    ['用卦', t.yong ? t.yong.name + '（' + t.yong.wuxing + '，' + t.yong.position + '）' : '—'],
+                    ['体用关系', t.relation],
+                    ['吉凶等级', t.level],
+                    ['动爻', gua.movingYao + '（' + gua.movingWen + '）'],
+                ]);
+                detail += '<h3>起卦过程</h3><p>' + esc(meta.originText || '') + '</p>';
+                if (r.disclaimer) detail += '<p>' + esc(r.disclaimer) + '</p>';
+                return body + U.details('卦象与体用细节', detail);
+            },
+        },
+
+        // 3. 奇门遁甲
+        {
+            key: 'qimen',
+            label: '奇门遁甲',
+            hint: '按起局时辰排九宫，看值符值使与九宫吉凶',
+            form:
+                '<div class="row">' +
+                    '<label>起局日期 <input type="date" name="date"></label>' +
+                    '<label>起局时辰（必填） <select name="hour"><option value="">（请选择）</option>' + HOUR_OPTIONS + '</select></label>' +
+                '</div>',
+            collect: function (form) {
+                return { date: val(form, 'date'), hour: val(form, 'hour') };
+            },
+            render: function (r) {
+                var U = ui();
+                var meta = r.meta || {};
+                var ju = meta.ju || {};
+                var zhiShi = r.zhiShi || {};
+                var xun = r.xun || {};
+                var hz = r.hazards || {};
+                var lines = [];
+                lines.push('节气：' + esc(ju.jq) + ' · ' + esc(ju.yuan) + '；日干支 ' + esc(meta.ganzhi ? meta.ganzhi.day : '') + '，时干支 ' + esc(meta.ganzhi ? meta.ganzhi.time : ''));
+                lines.push('值符星是 ' + esc(r.zhiFu) + '，值使门是 ' + esc(zhiShi.gate) + '（落在 ' + esc(zhiShi.palace) + ' 宫）');
+                lines.push('旬首 ' + esc(xun.name) + '（遁' + esc(xun.dunYi) + '，落 ' + esc(xun.palace) + ' 宫）；旬空：' + esc(list(r.kongWang)));
+                lines.push('需要注意的格局——击刑：' + esc(list(hz.jiXing)) + '；入墓：' + esc(list(hz.ruMu)) + '；门迫：' + esc(list(hz.menPo)));
+                var body = U.leadCard('奇门遁甲', (ju.yangDun ? '阳遁 ' : '阴遁 ') + esc(ju.ju) + ' 局', lines,
+                    (hz.note || r.disclaimer || '') + ' 起局时间：' + esc(meta.solar || ''));
+
+                var rows = (r.palaces ? Object.keys(r.palaces).map(function (k) { return r.palaces[k]; }) : [])
+                    .sort(function (a, b) { return (a.palace || 0) - (b.palace || 0); })
+                    .map(function (p) {
+                        var marks = [];
+                        if (p.jiXing) marks.push('击刑');
+                        if (p.ruMu) marks.push('入墓');
+                        if (p.menPo) marks.push('门迫');
+                        if (p.ganGong) marks.push('干宫');
+                        if (p.shiGanKeYing) marks.push('时干克应');
+                        return [p.palace + ' 宫', p.direction, p.tian, p.tianYi, p.di, p.men || '—', marks.join('、') || '—'];
+                    });
+                var detail = '<h3>九宫</h3>' + table(['宫', '方位', '天盘星', '天盘干', '地盘干', '八门', '标记'], rows);
+                detail += '<h3>值符值使</h3>' + table(['项目', '值'], [
+                    ['值符星', r.zhiFu],
+                    ['值使门', zhiShi.gate],
+                    ['值使落宫', zhiShi.palace],
+                    ['旬首', xun.name + '（遁' + xun.dunYi + '，' + xun.palace + ' 宫）'],
+                    ['旬空', list(r.kongWang)],
+                ]);
+                if (r.hazards) {
+                    detail += '<h3>格局提示</h3>' + table(['类别', '命中'], [
+                        ['击刑', list(hz.jiXing)], ['入墓', list(hz.ruMu)], ['门迫', list(hz.menPo)],
+                        ['说明', hz.note],
+                    ]);
+                }
+                detail += '<h3>时间</h3>' + table(['项目', '值'], [
+                    ['公历', meta.solar], ['农历', meta.lunar], ['日干支', meta.ganzhi ? meta.ganzhi.day : ''], ['时干支', meta.ganzhi ? meta.ganzhi.time : ''],
+                ]);
+                if (meta.notes && meta.notes.length) detail += '<p>' + esc(meta.notes.join('；')) + '</p>';
+                return body + U.details('九宫盘与技术细节', detail);
+            },
+        },
+
+        // 4. 大六壬
+        {
+            key: 'daliuren',
+            label: '大六壬',
+            hint: '按月将占时起天地盘，排四课看三传（实验性）',
+            form:
+                '<div class="row">' +
+                    '<label>占测日期 <input type="date" name="date"></label>' +
+                    '<label>占测时辰（必填） <select name="hour"><option value="">（请选择）</option>' + HOUR_OPTIONS + '</select></label>' +
+                '</div>',
+            collect: function (form) {
+                return { date: val(form, 'date'), hour: val(form, 'hour') };
+            },
+            render: function (r) {
+                var U = ui();
+                var meta = r.meta || {};
+                var sc = r.sanChuan;
+                var lines = [];
+                lines.push('日干支：' + esc(meta.dayGanZhi) + '；占时：' + esc(meta.zhan) + '；月将：' + esc(meta.yuejiang) + '（月支 ' + esc(meta.monthZhi) + '）');
+                lines.push('四课：' + esc((r.four || []).map(function (c) { return (c.ben || '—') + (c.shang || '—'); }).join('  ')));
+                if (sc && sc.length) lines.push('三传（事情的开头、过程、结果）：' + esc(sc.join(' → ')));
+                else lines.push('四课之间没有出现相克，这一版还没能推出三传');
+                var body = U.leadCard('大六壬（实验性）',
+                    sc && sc.length ? '三传：' + esc(sc.join(' → ')) : '四课无克，未出三传',
+                    lines, (meta.note || ''));
+
+                var earth = r.earth || [];
+                var heaven = r.heaven || [];
+                var rows = earth.map(function (z, i) { return [z, heaven[i] === undefined ? '—' : heaven[i]]; });
+                var detail = '<h3>天地盘</h3>' + table(['地盘', '天盘'], rows);
+                detail += '<h3>四课</h3>' + table(['课', '下（地盘）', '上（天盘）'],
+                    (r.four || []).map(function (c, i) { return ['第 ' + (i + 1) + ' 课', c.ben, c.shang === undefined ? '—' : c.shang]; }));
+                detail += '<h3>三传</h3>' + table(['初传', '中传', '末传'], [sc && sc.length ? sc : ['—', '—', '—']]);
+                detail += '<h3>说明</h3><p>' + esc(meta.note || '') + '</p>';
+                if (r.sources && r.sources.length) detail += '<p>' + esc(r.sources.join('；')) + '</p>';
+                return body + U.details('天地盘、四课、三传', detail);
+            },
+        },
+
+        // 5. 塔罗
+        {
+            key: 'tarot',
+            label: '塔罗',
+            hint: '1/3/5 张牌阵，按日期与问题确定性抽牌',
+            form:
+                '<div class="row">' +
+                    '<label>牌阵 <select name="spread">' +
+                        '<option value="1">每日一牌（1 张）</option>' +
+                        '<option value="3">三牌阵：过去 / 现在 / 未来</option>' +
+                        '<option value="5">五牌阵：过去 / 现在 / 未来 / 建议 / 结果</option>' +
+                    '</select></label>' +
+                    '<label>牌库 <select name="deck">' +
+                        '<option value="major">22 张大阿卡纳</option>' +
+                        '<option value="full">78 张全牌</option>' +
+                    '</select></label>' +
+                    '<label>抽牌日期（可留空＝今天） <input type="date" name="date"></label>' +
+                '</div>' +
+                '<label>你想问什么（三张/五张牌阵必填） <input type="text" name="question" placeholder="例如：换工作好不好"></label>',
+            collect: function (form) {
+                return {
+                    spread: val(form, 'spread'),
+                    deck: val(form, 'deck'),
+                    date: val(form, 'date'),
+                    question: val(form, 'question'),
+                };
+            },
+            render: function (r) {
+                var U = ui();
+                var meta = r.meta || {};
+                var cards = r.cards || (r.card ? [r.card] : []);
+                var lines = cards.map(function (c) {
+                    return (c.position ? '<b>' + esc(c.position) + '</b>：' : '') +
+                        esc(c.name) + '（' + esc(c.orientation) + '）——关键词：' + esc(c.keyword || '') + '。' + esc(c.text || '');
+                });
+                if (meta.question) lines.push('所问：' + esc(meta.question));
+                var big = cards.map(function (c) { return esc(c.name) + '（' + esc(c.orientation) + '）'; }).join(' / ');
+                var body = U.leadCard('塔罗 · ' + (meta.deck === 'full' ? '78 张全牌' : '22 张大阿卡纳'),
+                    big, lines, (r.disclaimer || '') + ' 抽牌日期：' + esc(meta.date || ''));
+
+                var detail = '<h3>牌面</h3>' + table(['位置', '牌', '正逆', '花色/序号', '关键词'],
+                    cards.map(function (c) { return [c.position || '—', c.name, c.orientation, c.suit ? c.suit + ' ' + (c.rank || '') : c.num, c.keyword]; }));
+                detail += '<h3>抽牌参数</h3>' + table(['项目', '值'], [
+                    ['牌阵', meta.spread + ' 张'],
+                    ['牌库', meta.deck === 'full' ? '78 张全牌' : '22 张大阿卡纳'],
+                    ['日期', meta.date],
+                    ['问题', meta.question || '—'],
+                ]);
+                if (r.sources && r.sources.length) detail += '<p>' + esc(r.sources.join('；')) + '</p>';
+                return body + U.details('牌面与抽牌参数', detail);
+            },
+        },
+
+        // 6. 称骨
+        {
+            key: 'chenggu',
+            label: '称骨',
+            hint: '把出生年月日时的骨重加起来，查一句古书评语',
+            form:
+                '<div class="row">' +
+                    '<label>出生日期（公历） <input type="date" name="date"></label>' +
+                    '<label>出生时辰（必填） <select name="hour"><option value="">（请选择）</option>' + HOUR_OPTIONS + '</select></label>' +
+                '</div>',
+            collect: function (form) {
+                return { date: val(form, 'date'), hour: val(form, 'hour') };
+            },
+            render: function (r) {
+                var U = ui();
+                var meta = r.meta || {};
+                var w = r.weights || {};
+                var v = r.verdict || {};
+                var lines = [];
+                lines.push('农历：' + esc(meta.lunar || '') + '；年柱 ' + esc(meta.yearGanZhi || ''));
+                lines.push('年 ' + esc(w.year ? w.year.label : '') + ' + 月 ' + esc(w.month ? w.month.label : '') +
+                    ' + 日 ' + esc(w.day ? w.day.label : '') + ' + 时 ' + esc(w.hour ? w.hour.label : '') +
+                    ' = ' + esc(r.total ? r.total.label : ''));
+                lines.push(esc(v.text || ''));
+                var body = U.leadCard('称骨', '骨重 ' + esc(r.total ? r.total.label : '') + '（' + esc(v.band || '') + '）',
+                    lines, (v.source ? '出处：' + v.source + '。' : '') + (r.disclaimer || ''));
+                var detail = '<h3>四柱骨重</h3>' + table(['项目', '骨重', '说明'], [
+                    ['年', w.year ? w.year.qian + ' 钱' : '', w.year ? w.year.label : ''],
+                    ['月', w.month ? w.month.qian + ' 钱' : '', w.month ? w.month.label : ''],
+                    ['日', w.day ? w.day.qian + ' 钱' : '', w.day ? w.day.label : ''],
+                    ['时', w.hour ? w.hour.qian + ' 钱' : '', w.hour ? w.hour.label : ''],
+                    ['合计', r.total ? r.total.qian + ' 钱' : '', r.total ? r.total.label : ''],
+                ]);
+                detail += '<h3>时间</h3>' + table(['项目', '值'], [
+                    ['输入历法', meta.inputCalendar === 'lunar' ? '农历' : '公历'],
+                    ['公历', meta.solar],
+                    ['农历', meta.lunar],
+                    ['年干支', meta.yearGanZhi],
+                    ['日期备注', meta.dateNote],
+                ]);
+                if (v.source) detail += '<p>出处：' + esc(v.source) + '</p>';
+                return body + U.details('骨重明细与时间', detail);
+            },
+        },
+
+        // 7. 小六壬
+        {
+            key: 'xiaoliuren',
+            label: '小六壬',
+            hint: '掐指一算：按月份日子时辰数到六个宫位，速断吉凶',
+            form:
+                '<div class="row">' +
+                    '<label>起课方式 <select name="mode">' +
+                        '<option value="time">按时间起课</option>' +
+                        '<option value="number">报三个数</option>' +
+                    '</select></label>' +
+                    '<label>日期（时间起课用，可留空＝此刻） <input type="date" name="date"></label>' +
+                    '<label>时辰 <select name="hour">' + HOUR_SELECT + '</select></label>' +
+                '</div>' +
+                '<div class="row">' +
+                    '<label>第一个数（1–99） <input type="number" name="num1" min="1" max="99"></label>' +
+                    '<label>第二个数（1–99） <input type="number" name="num2" min="1" max="99"></label>' +
+                    '<label>第三个数（1–99） <input type="number" name="num3" min="1" max="99"></label>' +
+                '</div>' +
+                '<label>所问何事 <input type="text" name="question" placeholder="例如：今天出门顺不顺"></label>',
+            collect: function (form) {
+                return {
+                    mode: val(form, 'mode'),
+                    date: val(form, 'date'),
+                    hour: val(form, 'hour'),
+                    num1: val(form, 'num1'),
+                    num2: val(form, 'num2'),
+                    num3: val(form, 'num3'),
+                    question: val(form, 'question'),
+                };
+            },
+            render: function (r) {
+                var U = ui();
+                var meta = r.meta || {};
+                var res = r.result || {};
+                var lines = [];
+                lines.push(esc(res.text || ''));
+                lines.push('掐指过程：' + esc((r.steps || []).join(' → ')) + '（数到第几个就落在第几宫）');
+                lines.push('起课来源：' + esc(meta.originText || ''));
+                if (meta.question) lines.push('所问：' + esc(meta.question));
+                var body = U.leadCard('小六壬', esc(res.palace) + ' · ' + esc(res.luck), lines, r.disclaimer || '');
+                var detail = '<h3>六宫位置</h3>' + table(['宫位', '吉凶'], [
+                    ['大安', '吉'], ['留连', '平/拖'], ['速喜', '吉'], ['赤口', '凶'], ['小吉', '吉'], ['空亡', '凶'],
+                ]);
+                detail += '<h3>本次落宫</h3>' + table(['项目', '值'], [
+                    ['宫位', res.palace], ['吉凶', res.luck], ['过程', (r.steps || []).join(' → ')],
+                    ['起课方式', String(meta.mode || '').indexOf('报数') >= 0 ? '报数' : '时间'], ['来源', meta.originText],
+                ]);
+                if (r.sources && r.sources.length) detail += '<p>' + esc(r.sources.join('；')) + '</p>';
+                return body + U.details('六宫与本次落宫', detail);
+            },
+        },
+
+        // 8. 风水（八宅命卦）
+        {
+            key: 'fengshui',
+            label: '风水 · 命卦',
+            hint: '按出生年算八宅命卦，给四个吉方四个凶方',
+            form:
+                '<div class="row">' +
+                    '<label>出生日期（公历） <input type="date" name="date"></label>' +
+                    '<label>性别 <select name="gender"><option value="male">男</option><option value="female">女</option></select></label>' +
+                    '<label>要看哪一年的流年飞星（可留空＝今年） <input type="number" name="fortuneYear" placeholder="如 2026"></label>' +
+                '</div>',
+            collect: function (form) {
+                return { date: val(form, 'date'), gender: val(form, 'gender'), fortuneYear: val(form, 'fortuneYear') };
+            },
+            render: function (r) {
+                var U = ui();
+                var meta = r.meta || {};
+                var g = r.mingGua || {};
+                var lucky = r.luckyDirections || [];
+                var unlucky = r.unluckyDirections || [];
+                var yf = r.yearlyFlying || {};
+                var lines = [];
+                lines.push('命卦属 <b>' + esc(g.group) + '</b>：' + esc(g.compatible || ''));
+                lines.push('四个吉方：' + esc(lucky.map(function (d) { return d.star + '·' + d.direction; }).join('、') || '—'));
+                lines.push('四个凶方：' + esc(unlucky.map(function (d) { return d.star + '·' + d.direction; }).join('、') || '—'));
+                if (yf.centerName) lines.push(esc(meta.fortuneYear) + ' 年流年飞星：' + esc(yf.centerName) + ' 入中宫');
+                var body = U.leadCard('风水 · 八宅命卦',
+                    (meta.gender === 'female' ? '女' : '男') + '命 · 命卦「' + esc(g.gua) + '」（' + esc(g.group) + '）',
+                    lines, r.disclaimer || '命卦按出生年（立春为界）推算，属民俗参考。');
+
+                var detail = '<h3>命卦</h3>' + table(['项目', '值'], [
+                    ['出生（公历）', meta.birth],
+                    ['命卦年', meta.guaYear],
+                    ['性别', meta.gender === 'female' ? '女' : '男'],
+                    ['命卦数字', g.num],
+                    ['命卦', g.gua],
+                    ['吉凶组', g.group],
+                    ['适配', g.compatible],
+                ]);
+                detail += '<h3>吉方</h3>' + table(['星', '宫位', '方位'], lucky.map(function (d) { return [d.star, d.palace, d.direction]; }));
+                detail += '<h3>凶方</h3>' + table(['星', '宫位', '方位'], unlucky.map(function (d) { return [d.star, d.palace, d.direction]; }));
+                if (yf.palaces && yf.palaces.length) {
+                    detail += '<h3>' + esc(meta.fortuneYear) + ' 年紫白飞星</h3>' + table(['宫', '方位', '数字', '星名', '五行', '吉凶'],
+                        yf.palaces.map(function (p) { return [p.palace, p.direction, p.num, p.name, p.element, p.lucky]; }));
+                }
+                if (r.sources && r.sources.length) detail += '<p>' + esc(r.sources.join('；')) + '</p>';
+                return body + U.details('命卦、吉凶方与流年飞星', detail);
+            },
+        },
+
+        // 9. 八字合盘
+        {
+            key: 'match',
+            label: '八字合盘',
+            hint: '两个人的八字放在一起，看日柱关系与整体合拍度',
+            form:
+                '<div class="row">' +
+                    '<label>甲方出生日期 <input type="date" name="dateA"></label>' +
+                    '<label>甲方出生时辰（可选） <select name="hourA">' + HOUR_SELECT + '</select></label>' +
+                    '<label>甲方称呼（可选） <input type="text" name="labelA" placeholder="如 男方"></label>' +
+                '</div>' +
+                '<div class="row">' +
+                    '<label>乙方出生日期 <input type="date" name="dateB"></label>' +
+                    '<label>乙方出生时辰（可选） <select name="hourB">' + HOUR_SELECT + '</select></label>' +
+                    '<label>乙方称呼（可选） <input type="text" name="labelB" placeholder="如 女方"></label>' +
+                '</div>',
+            collect: function (form) {
+                return {
+                    dateA: val(form, 'dateA'), hourA: val(form, 'hourA'), labelA: val(form, 'labelA'),
+                    dateB: val(form, 'dateB'), hourB: val(form, 'hourB'), labelB: val(form, 'labelB'),
+                };
+            },
+            render: function (r) {
+                var U = ui();
+                var meta = r.meta || {};
+                var v = r.verdict || {};
+                var rels = r.relations || [];
+                var good = rels.filter(function (x) { return x.tone === '吉'; });
+                var bad = rels.filter(function (x) { return x.tone === '凶'; });
+                var neutral = rels.filter(function (x) { return x.tone !== '吉' && x.tone !== '凶'; });
+                var lines = [];
+                lines.push(esc(v.text || ''));
+                lines.push('共看出 ' + rels.length + ' 条关系：吉 ' + good.length + ' 条、中性 ' + neutral.length + ' 条、凶 ' + bad.length + ' 条');
+                if (good.length) lines.push('加分项：' + esc(list(good.map(function (x) { return x.kind + '·' + x.rel; }))));
+                if (bad.length) lines.push('需要磨合：' + esc(list(bad.map(function (x) { return x.kind + '·' + x.rel; }))));
+                var body = U.leadCard('八字合盘', esc(v.verdict || ''), lines, (v.note || '') + ' ' + (r.disclaimer || ''));
+
+                var metaRows = Object.keys(meta).filter(function (k) {
+                    return !/Note$/.test(k) && meta[k] !== undefined && meta[k] !== '';
+                }).map(function (k) { return [k, meta[k]]; });
+                var detail = '<h3>双方信息</h3>' + table(['项目', '值'], metaRows);
+                detail += '<h3>关系明细</h3>' + table(['类别', '关系', '说明', '吉凶'],
+                    rels.map(function (x) { return [x.kind, x.rel, x.text, x.tone]; }));
+                detail += '<h3>结论</h3>' + table(['项目', '值'], [['综合', v.verdict], ['说明', v.text], ['备注', v.note]]);
+                if (r.sources && r.sources.length) detail += '<p>' + esc(r.sources.join('；')) + '</p>';
+                return body + U.details('双方八字与关系明细', detail);
+            },
+        },
+
+        // 10. MBTI
+        {
+            key: 'mbti',
+            label: 'MBTI',
+            hint: '24 道二选一，算出你的四字母人格类型',
+            // 每题一个下拉：宿主若按 name 默认收集（同名 radio 只留最后一个值）也不会丢答案。
+            form: MBTI_QUESTIONS.map(function (q, i) {
+                return '<div class="row">' +
+                    '<label>' + (i + 1) + '. ' + q[0] + '</label>' +
+                    '<label>选一个 <select name="q' + (i + 1) + '">' +
+                        '<option value="">（请选择）</option>' +
+                        '<option value="0">' + q[1] + '</option>' +
+                        '<option value="1">' + q[2] + '</option>' +
+                    '</select></label>' +
+                '</div>';
+            }).join(''),
+            collect: function (form) {
+                var answers = [];
+                for (var i = 1; i <= 24; i += 1) answers.push(val(form, 'q' + i));
+                return { answers: answers };
+            },
+            render: function (r) {
+                var U = ui();
+                var meta = r.meta || {};
+                if (!r.type) {
+                    return U.card('MBTI', U.kv('结果', '问卷没答满 24 题（已答 ' + (meta.answered || 0) + ' 题），没法判定类型。'));
+                }
+                var dims = r.dimensions || {};
+                var lines = [];
+                lines.push(esc(r.profile || ''));
+                Object.keys(dims).forEach(function (k) {
+                    var d = dims[k];
+                    var poles = MBTI_POLES[k] || [];
+                    var idx = poles.indexOf(d.pole);
+                    if (idx < 0) idx = 0;
+                    var sc = d.score || [0, 0];
+                    lines.push(esc(d.label) + '：偏' + esc(d.names[idx]) + '（' + esc(d.names[0]) + ' ' + sc[0] + ' : ' + esc(d.names[1]) + ' ' + sc[1] + '）');
+                });
+                if (meta.ties) lines.push('有维度出现平票，按规则取了默认极：' + esc(Object.keys(meta.ties).join('、')));
+                var body = U.leadCard('MBTI 十六型人格', esc(r.type), lines, r.disclaimer || '仅供性格倾向参考，不是诊断。');
+
+                var detail = '<h3>四维得分</h3>' + table(['维度', '偏', '首极', '次极', '平票'],
+                    Object.keys(dims).map(function (k) {
+                        var d = dims[k];
+                        var poles = MBTI_POLES[k] || [];
+                        var idx = poles.indexOf(d.pole) < 0 ? 0 : poles.indexOf(d.pole);
+                        return [d.label, d.names[idx], d.names[0] + ' ' + (d.score ? d.score[0] : 0), d.names[1] + ' ' + (d.score ? d.score[1] : 0), (meta.ties && meta.ties[k]) ? '是' : '否'];
+                    }));
+                detail += '<h3>类型档案</h3><p>' + esc(r.type) + '：' + esc(r.profile || '') + '</p>';
+                if (r.sources && r.sources.length) detail += '<p>' + esc(r.sources.join('；')) + '</p>';
+                return body + U.details('四维得分与类型档案', detail);
+            },
+        },
+
+        // 11. 运势曲线
+        {
+            key: 'trend',
+            label: '运势曲线',
+            hint: '从出生到大运流年，画一条人生 K 线看高低起伏',
+            form:
+                '<div class="row">' +
+                    '<label>出生日期（公历） <input type="date" name="date"></label>' +
+                    '<label>出生时辰（可选） <select name="hour">' + HOUR_SELECT + '</select></label>' +
+                    '<label>性别 <select name="gender"><option value="male">男</option><option value="female">女</option></select></label>' +
+                    '<label>看到多少岁（10–100） <input type="number" name="toAge" min="10" max="100" value="60"></label>' +
+                '</div>',
+            collect: function (form) {
+                return { date: val(form, 'date'), hour: val(form, 'hour'), gender: val(form, 'gender'), toAge: val(form, 'toAge') };
+            },
+            render: function (r) {
+                var U = ui();
+                var meta = r.meta || {};
+                var h = r.highlights || {};
+                var st = meta.strength || {};
+                var lines = [];
+                lines.push('日主 ' + esc(meta.dayMaster) + '，旺衰判为「' + esc(st.state) + '」' + (st.note ? '——' + esc(st.note) : ''));
+                if (meta.geju && typeof meta.geju === 'object') {
+                    lines.push('格局：' + esc(meta.geju.name || '') + (meta.geju.formed === false ? '（未成格）' : '') +
+                        (meta.geju.note ? '——' + esc(meta.geju.note) : ''));
+                } else if (meta.geju) {
+                    lines.push('格局：' + esc(meta.geju));
+                }
+                if (h.suppressed) {
+                    lines.push(esc(h.suppressed));
+                } else {
+                    if (h.best && h.best.length) lines.push('顺一点的年份：' + esc(h.best.map(function (b) { return typeof b === 'object' ? b.year : b; }).join('、')));
+                    if (h.worst && h.worst.length) lines.push('要留神的年份：' + esc(h.worst.map(function (b) { return typeof b === 'object' ? b.year : b; }).join('、')));
+                }
+                lines.push('共排了 ' + (r.points ? r.points.length : 0) + ' 个流年，覆盖到 ' + esc(meta.toAge) + ' 岁');
+                var body = U.leadCard('运势曲线',
+                    esc(meta.dayMaster || '') + ' · 旺衰' + esc(st.state || ''),
+                    lines, (r.disclaimer || '') + (meta.boundaryNote ? ' ' + meta.boundaryNote : ''));
+
+                var detail = '<h3>曲线（ASCII）</h3><pre>' + esc((r.sparkline || []).join('\n')) + '</pre>';
+                detail += '<h3>大运段</h3>' + table(['大运', '起始岁', '结束岁'],
+                    (r.segments || []).map(function (s) { return [s.ganZhi, s.startAge, s.endAge]; }));
+                detail += '<h3>流年（每 5 年抽样）</h3>' + table(['岁', '年份', '干支', '大运', '十神(干)', '十神(支)', '分数', 'K线'],
+                    (r.points || []).filter(function (p, i) { return i % 5 === 0; }).map(function (p) {
+                        var k = p.kline || {};
+                        return [p.age, p.year, p.ganZhi, p.dayunGanZhi, p.shiShenGan, p.shiShenZhi, p.score,
+                            (k.open + ' / ' + k.close + ' / ' + k.high + ' / ' + k.low)];
+                    }));
+                detail += '<h3>说明</h3><p>' + esc(meta.boundaryNote || '') + '</p>';
+                if (r.sources && r.sources.length) detail += '<p>' + esc(r.sources.join('；')) + '</p>';
+                return body + U.details('流年分数与 ASCII 曲线', detail);
+            },
+        },
+
+        // 12. 数字能量
+        {
+            key: 'numerology',
+            label: '数字能量',
+            hint: '从出生日期算生命路径数、生日数、态度数',
+            form: '<label>出生日期（公历） <input type="date" name="date"></label>',
+            collect: function (form) {
+                return { date: val(form, 'date') };
+            },
+            render: function (r) {
+                var U = ui();
+                var meta = r.meta || {};
+                var nums = r.numbers || [];
+                var main = nums[0] || {};
+                var lines = nums.map(function (n) {
+                    return '<b>' + esc(n.name) + '</b> ' + esc(n.number) + (n.master ? '（主数）' : '') + '：' + esc(n.meaning);
+                });
+                if (r.notes && r.notes.length) lines.push(esc(r.notes.join('')));
+                var body = U.leadCard('数字能量', '生命路径数 ' + esc(main.number || '—'),
+                    lines, r.disclaimer || '数字能量属民俗体系，仅供娱乐参考。');
+
+                var detail = '<h3>三个数</h3>' + table(['名称', '数字', '主数', '含义'],
+                    nums.map(function (n) { return [n.name, n.number, n.master ? '是' : '', n.meaning]; }));
+                detail += '<h3>算法</h3>' + table(['名称', '算式'],
+                    nums.map(function (n) { return [n.name, n.formula]; }));
+                detail += '<h3>出生日期</h3>' + table(['项目', '值'], [['公历', meta.birth]]);
+                if (r.sources && r.sources.length) detail += '<p>' + esc(r.sources.join('；')) + '</p>';
+                return body + U.details('三个数与算式', detail);
+            },
+        },
+    ];
+})();

@@ -1,0 +1,19 @@
+{
+  "name": "玄机阁 · 娱乐版",
+  "short_name": "玄机阁",
+  "description": "八字 / 紫微 / 起名 / 择日 / 黄历，纯浏览器本地确定性排盘，仅供娱乐参考",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#14131a",
+  "theme_color": "#1b1a24",
+  "icons": [
+    {
+      "src": "/assets/icon.c16b0e58.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

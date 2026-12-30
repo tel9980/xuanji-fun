@@ -7,8 +7,10 @@
   "license": "MIT",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "dev": "node scripts/build.mjs && python3 -m http.server 8787 --directory dist",
-    "test": "node scripts/build.mjs && node test/smoke.mjs"
+    "dev": "node scripts/build.mjs && node scripts/serve.mjs",
+    "test": "node scripts/build.mjs && node test/smoke.mjs && node test/golden.mjs && node test/more.test.mjs",
+    "golden": "node test/golden.mjs",
+    "golden:update": "node test/golden.mjs --update"
   },
   "dependencies": {
     "iztro": "^2.6.3",

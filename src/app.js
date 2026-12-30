@@ -1,9 +1,10 @@
 import { computeBazi } from '../engine/bazi.js';
-import { computeZiwei } from '../engine/ziwei.js';
 import { computeAlmanac } from '../engine/almanac.js';
 import { computeZeri, TASKS } from '../engine/zeri.js';
 import { assessName, generateNames, CHAR_WUXING, CANDIDATE_CHARS } from '../engine/name.js';
 import { CITIES } from '../engine/true-solar-time.js';
+import { citeFor } from '../engine/citations.js';
+import { moreHandlers } from './more.js';
 
 const DISCLAIMER = '本页全部干支、星曜、宜忌、评分均由浏览器本地确定性引擎计算，不联网、不调用 AI 模型；内容源自传统命理与民俗口径，仅供娱乐参考。';
 
@@ -29,15 +30,41 @@ function sharedBirth(args) {
     };
 }
 
+// ── 紫微引擎按需加载：iztro 体积大，不进首屏 ──
+let ziweiPromise = null;
+function loadScript(src) {
+    return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = true;
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error('紫微引擎加载失败，请检查网络后重试'));
+        document.head.append(s);
+    });
+}
+function ensureZiwei() {
+    if (window.XuanjiZiwei) return Promise.resolve(window.XuanjiZiwei);
+    if (!ziweiPromise) {
+        const url = (window.__XJ_ASSETS__ || {}).ziwei;
+        if (!url) throw new Error('缺少紫微引擎地址（构建产物异常）');
+        ziweiPromise = loadScript(url).then(() => {
+            if (!window.XuanjiZiwei) throw new Error('紫微引擎加载失败');
+            return window.XuanjiZiwei;
+        }).catch((e) => { ziweiPromise = null; throw e; });
+    }
+    return ziweiPromise;
+}
+
 const handlers = {
     bazi(args) {
         const input = sharedBirth(args);
         return ok({ result: computeBazi(input, { dayunCount: 8, ziShi: 1 }) });
     },
-    ziwei(args) {
+    async ziwei(args) {
         const input = sharedBirth(args);
         if (input.hour === undefined) return fail(new Error('紫微斗数随时辰变化，请填写出生小时（0–23）'));
-        return ok({ result: computeZiwei(input) });
+        const mod = await ensureZiwei();
+        return ok({ result: mod.computeZiwei(input) });
     },
     almanac(args) {
         return ok({ result: computeAlmanac(args.date || undefined) });
@@ -53,7 +80,13 @@ const handlers = {
         return ok({ result: assessName(input) });
     },
     nameGenerate(args) {
-        const input = { surname: args.surname || '', birth: sharedBirth(args), limit: Number(args.limit || 10) };
+        const input = {
+            surname: args.surname || '',
+            birth: sharedBirth(args),
+            limit: Number(args.limit || 10),
+            length: args.length || '12',
+            avoidSurname: args.avoidSurname !== 'false',
+        };
         return ok({ result: generateNames(input) });
     },
     meta() {
@@ -62,8 +95,13 @@ const handlers = {
             cities: Object.keys(CITIES),
             charWuxingCount: Object.keys(CHAR_WUXING).length,
             candidateCharCount: CANDIDATE_CHARS.length,
+            more: Object.keys(moreHandlers),
         });
     },
+    citations(args) {
+        return ok({ result: { topic: args.topic || '', items: citeFor(args.topic) } });
+    },
+    ...Object.fromEntries(Object.entries(moreHandlers).map(([k, fn]) => [k, (args) => ok({ result: fn(args) })])),
 };
 
 window.Xuanji = {
@@ -71,10 +109,13 @@ window.Xuanji = {
         try {
             const fn = handlers[action];
             if (!fn) return fail(new Error(`未知操作：${action}`));
-            return fn(args);
+            const out = fn(args);
+            if (out && typeof out.then === 'function') return out.catch((e) => fail(e));
+            return out;
         } catch (e) {
             return fail(e);
         }
     },
+    ensureZiwei,
     DISCLAIMER,
 };

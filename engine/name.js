@@ -287,17 +287,38 @@ export function generateNames(input) {
 
     // 性别倾向：偏男名给 m/n，偏女名给 f/n（n 为中性，两侧都收）。
     const want = gender === 'male' ? ['m', 'n'] : ['f', 'n'];
-    const pool = CANDIDATE_CHARS.filter((x) => want.includes(x.g) && (!fit || fit.includes(CHAR_WUXING[x.c])));
+    const avoidSurname = input.avoidSurname !== false; // 默认避开与姓氏重字
+    let pool = CANDIDATE_CHARS.filter((x) => want.includes(x.g) && (!fit || fit.includes(CHAR_WUXING[x.c])));
+    if (avoidSurname) pool = pool.filter((x) => !surname.includes(x.c));
     if (pool.length === 0) {
         throw new Error(`当前喜用（${fit.join('、')}）与性别倾向约束下字库为空——如实告知用户候选字库覆盖有限，建议人工按喜用五行选字。`);
     }
 
-    // 单字与双字候选（双字取字库顺序 i<j 组合，不重复用字）。
+    // 名字字数：'1' 单字 / '2' 双字 / '3' 三字 / '12'（默认）单双都出。
+    const lengthMode = String(input.length ?? '12');
+    const wantLen = lengthMode === '1' ? [1] : lengthMode === '2' ? [2] : lengthMode === '3' ? [3] : [1, 2];
+
+    // 单字 / 双字 / 三字候选（组合取字库顺序 i<j，不重复用字）。
+    // 三字全组合量级过大（C(126,3)），只在按喜用得分排序后的前 20 字里组合，保证确定性且够用。
     const raw = [];
-    pool.forEach((x, i) => raw.push({ given: x.c, chars: [x], key: i, len: 1 }));
-    for (let i = 0; i < pool.length; i++) {
-        for (let j = i + 1; j < pool.length; j++) {
-            raw.push({ given: pool[i].c + pool[j].c, chars: [pool[i], pool[j]], key: i * pool.length + j, len: 2 });
+    if (wantLen.includes(1)) {
+        pool.forEach((x, i) => raw.push({ given: x.c, chars: [x], key: i, len: 1 }));
+    }
+    if (wantLen.includes(2)) {
+        for (let i = 0; i < pool.length; i++) {
+            for (let j = i + 1; j < pool.length; j++) {
+                raw.push({ given: pool[i].c + pool[j].c, chars: [pool[i], pool[j]], key: i * pool.length + j, len: 2 });
+            }
+        }
+    }
+    if (wantLen.includes(3)) {
+        const tri = pool.slice(0, 20);
+        for (let i = 0; i < tri.length; i++) {
+            for (let j = i + 1; j < tri.length; j++) {
+                for (let k = j + 1; k < tri.length; k++) {
+                    raw.push({ given: tri[i].c + tri[j].c + tri[k].c, chars: [tri[i], tri[j], tri[k]], key: i * 400 + j * 20 + k, len: 3 });
+                }
+            }
         }
     }
     // 计分：合喜用字数（fit 为 null 时不打分）。排序确定性：分高→简洁（单字在前）→字库顺序。
@@ -309,7 +330,7 @@ export function generateNames(input) {
     // 贪心选取（多样性优先）：双字名首个用字不与已选重复（避免「李林X」刷屏），
     // 任何用字只出现一次；单字保底 singleTake 个（简洁选项不被双字名挤光）；
     // 仍不足 limit 时最后按序补齐（只查重名，不查字）。
-    const singleTake = Math.max(1, Math.min(3, Math.floor(limit / 3)));
+    const singleTake = wantLen.includes(1) ? Math.max(1, Math.min(3, Math.floor(limit / 3))) : 0;
     const pairQuota = Math.max(0, limit - singleTake);
     const singles = raw.filter((r) => r.len === 1);
     const pairs = raw.filter((r) => r.len === 2);
@@ -319,11 +340,15 @@ export function generateNames(input) {
     const seen = new Set();
     const tryPick = (r) => {
         if (seen.has(r.given)) return false;
+        const cs = r.chars.map((x) => x.c);
         if (r.len === 2) {
-            const [a, b] = r.chars;
-            if (usedFirst.has(a.c) || used.has(a.c) || used.has(b.c)) return false;
-            usedFirst.add(a.c);
-        } else if (used.has(r.chars[0].c)) return false;
+            if (usedFirst.has(cs[0]) || used.has(cs[0]) || used.has(cs[1])) return false;
+            usedFirst.add(cs[0]);
+        } else if (r.len === 3) {
+            if (usedFirst.has(cs[0]) || usedFirst.has(cs[1]) || cs.some((c) => used.has(c))) return false;
+            usedFirst.add(cs[0]);
+            usedFirst.add(cs[1]);
+        } else if (used.has(cs[0])) return false;
         picked.push(r);
         for (const x of r.chars) used.add(x.c);
         seen.add(r.given);
@@ -349,6 +374,8 @@ export function generateNames(input) {
         meta: {
             surname,
             gender: gender === 'male' ? '男' : '女',
+            length: lengthMode,
+            ...(avoidSurname ? { avoidSurname: true } : {}),
             ...(fit ? {} : { zhonghe: true }),
             ...(rt.notes.length > 0 ? { notes: rt.notes } : {}),
         },
@@ -363,6 +390,8 @@ export function generateNames(input) {
         })),
         notes: [
             '候选只按喜用五行与性别倾向筛字：音韵声调、方言谐音、生肖用字、与长辈重名等均不在口径内，定名前请把候选逐个读念检查。',
+            ...(avoidSurname ? ['已自动避开与姓氏重复的字（如姓「林」不再用「林」字入名）。'] : []),
+            ...(wantLen.includes(3) ? ['三字名只在按喜用得分排序后的前 20 个字里组合，覆盖率低于单双字名。'] : []),
             `候选字库为自建的 ${CANDIDATE_CHARS.length} 字子集（全部取自常用字五行字库），覆盖有限；字库外的字未参与生成，不代表不好。`,
         ],
         sources: [

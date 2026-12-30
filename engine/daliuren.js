@@ -68,7 +68,8 @@ export function computeDiTianPan(monthZhi, hourZhi) {
     const yj = idx(yuejiang);
     const zh = idx(zhan);
     // 天盘[宫位 z] = ZHI[(yuejiang_idx + (z_index - zhan_index)) mod 12]
-    const heaven = ZHI.map((_, i) => ZHI[(yj + (i - zh)) % 12]);
+    // 注意：JS 的 % 对负数取余仍为负，必须先归一到 0..11，否则会取到 undefined。
+    const heaven = ZHI.map((_, i) => ZHI[((yj + (i - zh)) % 12 + 12) % 12]);
     return { earth: [...ZHI], heaven, yuejiang, zhan };
 }
 

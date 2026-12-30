@@ -1,4 +1,5 @@
-// 用 jsdom 加载构建后的静态站，验证初始化与 5 个表单都能出结果（防「点击无反应」回归）。
+// 用 jsdom 加载构建后的静态站，验证初始化与各表单都能出结果（防「点击无反应」回归）。
+// 资源名带 hash，所以按 dist/index.html 里实际引用的文件名去读。
 import { JSDOM } from 'jsdom';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,10 +7,17 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
-const dom = new JSDOM(read('dist/index.html'), { runScripts: 'outside-only', url: 'https://example.test/' });
+const html = read('dist/index.html');
+const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'https://example.test/' });
 const w = dom.window;
-w.eval(read('dist/assets/engine.js'));
-w.eval(read('dist/assets/ui.js'));
+
+// 内联脚本（window.__XJ_ASSETS__）
+for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) w.eval(m[1]);
+// 外链脚本（engine / more / ui，按 HTML 顺序）
+for (const m of html.matchAll(/<script src="([^"]+)"><\/script>/g)) w.eval(read(path.join('dist', m[1])));
+// 紫微是懒加载的独立包，这里预先注入，避免 jsdom 去真的发网络请求
+w.eval(read(path.join('dist', w.__XJ_ASSETS__.ziwei)));
+
 const wait = (ms = 80) => new Promise((r) => setTimeout(r, ms));
 await wait(150);
 
@@ -22,6 +30,8 @@ assert('今日黄历首屏已出结果', d.getElementById('out-almanac').innerHT
 assert('日期框默认填今天', /^\d{4}-\d{2}-\d{2}$/.test(d.getElementById('almanac-date').value));
 assert('小时选项 24 个', d.querySelectorAll('[data-form=bazi] select[name=hour] option').length === 25);
 assert('择日事项已填充', d.querySelectorAll('#zeri-task option').length >= 13);
+assert('更多页 chips 已生成（12 个模块）', d.querySelectorAll('#more-chips button').length === 12);
+assert('口径与出处已挂到页脚', /口径与出处/.test(d.querySelector('footer').innerHTML));
 
 const submit = async (form, boxId, prep) => {
     prep?.(form);
@@ -39,6 +49,20 @@ assert('起名评估出结果', (await submit(d.querySelector('[data-form=nameAs
 d.querySelector('[data-sub=nameGenerate]').click();
 assert('起名生成出结果', (await submit(d.querySelector('[data-form=nameGenerate]'), 'out-name',
     (f) => { val(f, 'surname', '林'); val(f, 'date', '1990-08-16'); val(f, 'hour', '10'); })).includes('候选名'));
+assert('起名可指定三字名', (await submit(d.querySelector('[data-form=nameGenerate]'), 'out-name',
+    (f) => { val(f, 'surname', '林'); val(f, 'date', '1990-08-16'); val(f, 'hour', '10'); val(f, 'length', '3'); }))
+    .includes('候选名'));
+
+// 更多页：切到「塔罗」（默认参数就能出结果），提交后应渲染出卡片
+const chip = [...d.querySelectorAll('#more-chips button')].find((b) => b.dataset.more === 'tarot') || d.querySelector('#more-chips button');
+if (chip) {
+    chip.click();
+    const moreForm = d.getElementById('more-form');
+    const box = d.getElementById('out-more');
+    moreForm.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
+    await wait(120);
+    assert('更多页塔罗能出结果（非报错）', box.innerHTML.includes('card lead') && !box.innerHTML.includes('class="error"'));
+}
 
 const failed = checks.filter((c) => !c.ok);
 console.log(`smoke: ${checks.length - failed.length}/${checks.length} passed`);
