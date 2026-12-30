@@ -68,7 +68,7 @@ const html = fs.readFileSync(path.join(root, 'web', 'index.html'), 'utf8')
     .replace('{{CONFIG}}', `assets/${config.name}`)
     .replace('{{MOREUI}}', `assets/${moreUi.name}`)
     .replace('{{UI}}', `assets/${ui.name}`)
-    .replace('{{OG}}', `assets/${og.name}`)
+    .replaceAll('{{OG}}', `assets/${og.name}`)
     .replaceAll('/assets/icon.svg', `/assets/${iconName}`);
 fs.writeFileSync(path.join(dist, 'index.html'), html);
 
