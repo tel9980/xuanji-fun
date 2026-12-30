@@ -219,7 +219,7 @@ function renderName(r) {
     }
     const chars = r.chars || [];
     let s = leadCard('这个名字怎么样', r.meta?.name || '', [
-        `<b>逐字五行：</b>${esc(chars.map((c) => (c.wuxing ? `${c.char}（${c.wuxing}）` : `${c.char}（未收录，不计分）`)).join('、'))}`,
+        `<b>逐字五行：</b>${esc(chars.map((c) => (c.wuxing ? `${c.char}（${c.wuxing}${c.basis === 'radical' ? '·偏旁口径' : ''}）` : `${c.char}（未收录，不计分）`)).join('、'))}`,
         `<b>判定：</b>${esc(r.verdict?.verdict || '')} —— ${esc(r.verdict?.text || '')}`,
     ], '名字好不好，读音、寓意、喜不喜欢比五行更重要，这里只是传统口径的参考。');
     if (chars.some((c) => c.poetry)) {
@@ -231,7 +231,7 @@ function renderName(r) {
     if (r.notes?.length) s += details('音韵提示（只提示，不判吉凶）', `<ul class="plain">${r.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
     if (r.favor) s += details('喜用依据', `<div>${pills(r.favor.favorable || [], 'good')} ${esc(r.favor.rule || '')}</div><p class="note">${esc(r.favor.note || '')}</p>`);
     if (r.sources?.length) s += details('口径出处', `<ul>${r.sources.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`);
-    s += details('口径说明', '<ul><li>五行按字库口径评估；诗文出处与音韵提示单独列出，不参与评分；五格笔画见下（数理口径，单独列）。</li></ul>');
+    s += details('口径说明', '<ul><li>五行按字库口径评估：偏旁可判的字标「偏旁口径」，其余沿用原引擎字义口径（未按单一字典归一）；诗文出处与音韵提示单独列出，不参与评分；五格笔画见下（数理口径，单独列）。</li></ul>');
     if (r.wuge && r.wuge.ok) {
         const g = r.wuge.grid;
         const sc = r.wuge.sancai;

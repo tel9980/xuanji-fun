@@ -2922,6 +2922,7 @@
     "char": "清",
     "wuxing": "水",
     "status": "已收录",
+    "basis": "radical",
     "pinyin": {
      "p": "qing",
      "t": 1
@@ -2945,6 +2946,7 @@
     "char": "禾",
     "wuxing": null,
     "status": "未收录",
+    "basis": null,
     "pinyin": null,
     "poetry": null
    }

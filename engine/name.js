@@ -8,6 +8,7 @@ import { SHENG, KE, GAN, GAN_WUXING, ZHI, ZHI_WUXING } from './tables.js';
 import { computeBazi } from './bazi.js';
 import { resolveBirthTime } from './birth-time.js';
 import { nameData } from './name-data.js';
+import { NAME_BASIS } from './name-basis.js';
 
 /**
  * 常用名字五行字库（自建，按字义/偏旁通行口径，241 字）。
@@ -128,6 +129,7 @@ export function assessName(input) {
             char: ch,
             wuxing: wuxing ?? null,
             status: wuxing ? '已收录' : '未收录',
+            basis: NAME_BASIS[ch] || null,
             pinyin: nameData().pinyin[ch] ?? null,
             poetry: nameData().poetry[ch] ?? null,
         };

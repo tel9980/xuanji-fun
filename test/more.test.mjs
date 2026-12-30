@@ -226,6 +226,10 @@ console.log('== 起名：诗文出处与音韵提示 ==');
     check(sameTone.notes.some((n) => n.includes('声调')), '同声调时给出音韵提示');
     check(sameTone.notes.some((n) => n.includes('不作吉凶判断')), '音韵提示明确不作吉凶判断');
     check(sameTone.score === 0 && sameTone.verdict.verdict === '未评', '音韵提示不影响五行评分');
+
+    const basis = r.chars[0].basis;
+    check(basis === null || basis === 'radical', '五行口径只标 radical 或不标，不臆造依据');
+    check(r.chars[0].wuxing === '水', '五行值本身未被改写');
 }
 
 // ── 结果 ─────────────────────────────────────────────────────────
