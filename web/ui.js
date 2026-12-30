@@ -328,6 +328,121 @@ function restoreForm(form) {
     } catch { return false; }
 }
 
+// ---------- 共用出生信息：填一次，各模块都能带入 ----------
+// 出生日期/时辰/性别这些字段在多个模块里重复出现（八字、紫微、起名、称骨、命卦、合盘、运势、玄空）。
+// 这里存一份「最近一次填的出生信息」，别的模块打开时自动带入，不用再敲一遍。
+const LS_BIRTH = 'xuanji:birth';
+const BIRTH_SOURCE = {
+    bazi: '八字排盘', ziwei: '紫微斗数', nameAssess: '起名评估', nameGenerate: '起名生成',
+    chenggu: '称骨', fengshui: '风水 · 命卦', match: '八字合盘', trend: '运势曲线', xuankong: '玄空飞星',
+};
+const BIRTH_DATE_KEYS = ['date', 'birthDate', 'dateA'];
+const BIRTH_HOUR_KEYS = ['hour', 'hourA'];
+
+function readBirth() {
+    try {
+        const b = JSON.parse(lsGet(LS_BIRTH) || 'null');
+        return b && b.date ? b : null;
+    } catch { return null; }
+}
+function writeBirth(profile) { lsSet(LS_BIRTH, JSON.stringify(profile)); }
+function birthFromForm(form) {
+    const key = form.dataset.form;
+    if (!BIRTH_SOURCE[key]) return null;
+    const pick = (names) => {
+        for (const n of names) {
+            const el = form.querySelector(`[name="${n}"]`);
+            if (el && el.value) return el.value;
+        }
+        return '';
+    };
+    const date = pick(BIRTH_DATE_KEYS);
+    if (!date) return null;
+    const cal = form.querySelector('[name="calendar"]');
+    const leap = form.querySelector('[name="isLeapMonth"]');
+    const city = form.querySelector('[name="city"]');
+    const minute = form.querySelector('[name="minute"]');
+    return {
+        date,
+        hour: pick(BIRTH_HOUR_KEYS),
+        gender: pick(['gender']),
+        calendar: cal ? cal.value : 'solar',
+        isLeapMonth: !!(leap && leap.checked),
+        city: city ? city.value : '',
+        minute: minute ? minute.value : '0',
+        savedAt: Date.now(),
+        from: key,
+    };
+}
+function birthSummary(b) {
+    const g = b.gender === 'female' ? '女' : b.gender === 'male' ? '男' : '';
+    const h = b.hour === '' || b.hour === undefined ? '时辰未知' : `${String(b.hour).padStart(2, '0')}:${String(b.minute || 0).padStart(2, '0')}`;
+    return [b.date, h, g].filter(Boolean).join(' · ') + (b.calendar === 'lunar' ? '（农历）' : '');
+}
+function setField(el, v) {
+    if (!el) return false;
+    if (el.type === 'checkbox') {
+        const want = !!v;
+        if (el.checked === want) return false;
+        el.checked = want;
+        return true;
+    }
+    const val = v === undefined || v === null ? '' : String(v);
+    if (el.value === val) return false;
+    el.value = val;
+    return true;
+}
+// 把一份出生信息填进表单（只填它有的字段）。没有历法选择的表单只带公历，农历不硬塞。
+function fillBirth(form, profile) {
+    const hasCalendar = !!form.querySelector('[name="calendar"]');
+    if (!hasCalendar && profile.calendar === 'lunar') return 0;
+    let n = 0;
+    for (const k of BIRTH_DATE_KEYS) if (setField(form.querySelector(`[name="${k}"]`), profile.date)) n++;
+    for (const k of BIRTH_HOUR_KEYS) if (setField(form.querySelector(`[name="${k}"]`), profile.hour)) n++;
+    if (setField(form.querySelector('[name="gender"]'), profile.gender)) n++;
+    if (setField(form.querySelector('[name="minute"]'), profile.minute)) n++;
+    if (hasCalendar && setField(form.querySelector('[name="calendar"]'), profile.calendar)) n++;
+    if (setField(form.querySelector('[name="isLeapMonth"]'), profile.isLeapMonth)) n++;
+    if (setField(form.querySelector('[name="city"]'), profile.city)) n++;
+    return n;
+}
+function birthHint(form, text, actionLabel, onAction) {
+    let hint = form.nextElementSibling;
+    if (!hint || !hint.classList || !hint.classList.contains('birth-hint')) {
+        hint = document.createElement('p');
+        hint.className = 'note birth-hint';
+        form.after(hint);
+    }
+    hint.textContent = text;
+    if (actionLabel) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ghost small';
+        btn.style.marginLeft = '8px';
+        btn.textContent = actionLabel;
+        btn.addEventListener('click', () => { onAction(); hint.remove(); });
+        hint.append(btn);
+    }
+}
+// 表单打开时：没有自己的记录就自动带入；有别的记录就只提示、不覆盖。
+function applyBirth(form) {
+    if (!BIRTH_SOURCE[form.dataset.form]) return;
+    const profile = readBirth();
+    if (!profile) return;
+    const from = BIRTH_SOURCE[profile.from] || '上次';
+    const hasOwn = !!lsGet(LS_PREFIX + form.dataset.form);
+    if (!hasOwn) {
+        const n = fillBirth(form, profile);
+        if (n) birthHint(form, `已带入上次填的出生信息：${birthSummary(profile)}（来自「${from}」）。改这里再提交，其它模块下次会用新的。`);
+        return;
+    }
+    // 已有自己的记录：只有当它和共用信息不一样时才提示，避免重复打扰。
+    const mine = birthFromForm(form);
+    if (mine && (mine.date !== profile.date || String(mine.hour) !== String(profile.hour) || mine.gender !== profile.gender)) {
+        birthHint(form, `上次的出生信息是 ${birthSummary(profile)}（来自「${from}」）`, '带入', () => fillBirth(form, profile));
+    }
+}
+
 // ---------- 复制结果 / 存为图片 ----------
 function wrapLines(ctx, text, maxWidth) {
     const out = [];
@@ -496,6 +611,12 @@ async function run(form, box, action, renderFn) {
         box.innerHTML = render ? render(res.result) : '';
         addToolbar(box);
         saveForm(form);
+        // 提交后「带入」提示就过期了
+        const stale = form.nextElementSibling;
+        if (stale && stale.classList && stale.classList.contains('birth-hint')) stale.remove();
+        // 这次填的出生信息成为「共用出生信息」，其它模块打开时自动带入
+        const bp = birthFromForm(form);
+        if (bp) writeBirth(bp);
         syncUrl(form, act);
         pushHistory(act);
     } catch (e) {
@@ -541,6 +662,14 @@ function setTab(key, focus = false) {
     if (currentTab === 'ziwei' && window.Xuanji.ensureZiwei) window.Xuanji.ensureZiwei().catch(() => {});
     // 「更多」按模块懒加载：只预取当前选中的那个模块
     if (currentTab === 'more' && window.Xuanji.ensureMore && activeMore) window.Xuanji.ensureMore(activeMore.key).catch(() => {});
+    // 切到带出生信息的模块时，把「共用出生信息」带进去（没有自己的记录才带）
+    if (currentTab === 'name') {
+        const vis = $$('#panel-name form').find((f) => !f.classList.contains('hidden'));
+        if (vis) applyBirth(vis);
+    } else if (currentTab !== 'more') {
+        const f = $(`[data-form="${currentTab}"]`);
+        if (f) applyBirth(f);
+    }
 }
 
 // ---------- 更多模块 ----------
@@ -558,6 +687,7 @@ function initMore() {
         form.dataset.form = mod.key;
         fillCitySelects(form);
         restoreForm(form);
+        applyBirth(form);
         box.innerHTML = '';
     };
     list.forEach((mod) => {
@@ -680,7 +810,11 @@ async function init() {
     });
 
     // 恢复上次输入
-    $$('form[data-form]').forEach((f) => { if (f.dataset.form !== '__more') restoreForm(f); });
+    $$('form[data-form]').forEach((f) => {
+        if (f.dataset.form === '__more') return;
+        restoreForm(f);
+        applyBirth(f);
+    });
     initMore();
 
     // 首次渲染黄历（若 URL 指定了别的 tab 则按 URL）

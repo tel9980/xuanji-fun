@@ -174,3 +174,7 @@ button.ghost:hover { color: var(--ink); border-color: #55506d; }
 .landing .card p { margin: 6px 0; line-height: 1.8; }
 .landing-links { margin: 24px 0 0; font-size: 13px; color: var(--muted); line-height: 2.2; }
 .landing-links a { color: var(--gold); margin-right: 14px; white-space: nowrap; }
+
+/* 共用出生信息提示（表单下方一行小字，可带一个「带入」按钮） */
+.birth-hint { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+.birth-hint button { vertical-align: middle; }
