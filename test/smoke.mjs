@@ -29,7 +29,7 @@ const d = w.document;
 const checks = [];
 const assert = (name, cond) => { checks.push({ name, ok: !!cond }); if (!cond) console.error('FAIL:', name); };
 
-assert('meta 行已填充', d.getElementById('meta-line').textContent.includes('字库'));
+assert('页脚不含免责/口径长文', !d.querySelector('footer .fine'));
 assert('今日黄历首屏已出结果', d.getElementById('out-almanac').innerHTML.includes('今天能做什么'));
 assert('日期框默认填今天', /^\d{4}-\d{2}-\d{2}$/.test(d.getElementById('almanac-date').value));
 assert('小时选项 24 个', d.querySelectorAll('[data-form=bazi] select[name=hour] option').length === 25);

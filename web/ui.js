@@ -754,7 +754,8 @@ async function init() {
     if (!metaRes || !metaRes.ok) throw new Error((metaRes && metaRes.error) || '引擎初始化失败');
     const meta = metaRes.result || metaRes;
     window.__XJ_CITIES = meta.cities || [];
-    $('#meta-line').textContent = `字库 ${meta.charWuxingCount} 字`;
+    const metaLine = $('#meta-line');
+    if (metaLine) metaLine.textContent = `字库 ${meta.charWuxingCount} 字`;
 
     $$('select[name=hour]').forEach((sel) => {
         for (let h = 0; h < 24; h++) {
@@ -846,7 +847,7 @@ async function init() {
         const h = document.createElement('details');
         h.className = 'more';
         h.id = 'history-box';
-        h.innerHTML = '<summary>最近记录<span id="history-count"></span>（只存本机浏览器，不上传）</summary><ul class="plain" id="history-list"></ul>';
+        h.innerHTML = '<summary>最近记录<span id="history-count"></span></summary><ul class="plain" id="history-list"></ul>';
         footerEl.append(h);
         renderHistory();
     }
