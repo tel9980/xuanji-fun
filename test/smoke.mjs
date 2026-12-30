@@ -15,9 +15,12 @@ const w = dom.window;
 for (const m of html.matchAll(/<script src="([^"]+)"><\/script>/g)) w.eval(read(path.join('dist', m[1])));
 // 紫微与「更多」模块引擎是懒加载的独立包，这里预先注入，避免 jsdom 去真的发网络请求
 w.eval(read(path.join('dist', w.__XJ_ASSETS__.ziwei)));
-w.eval(read(path.join('dist', w.__XJ_ASSETS__.more)));
+for (const url of Object.values(w.__XJ_ASSETS__.more)) w.eval(read(path.join('dist', url)));
 // 起名数据（笔画/拼音/诗文出处）同样是懒加载包
 w.eval(read(path.join('dist', w.__XJ_ASSETS__.namedata)));
+// 择日 / 起名引擎也是懒加载包（复用首屏包里的 lunar 实例）
+w.eval(read(path.join('dist', w.__XJ_ASSETS__.zeri)));
+w.eval(read(path.join('dist', w.__XJ_ASSETS__.name)));
 
 const wait = (ms = 80) => new Promise((r) => setTimeout(r, ms));
 await wait(150);
@@ -95,10 +98,15 @@ if (qimenChip) {
     const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
     const cfg = scripts.find((s) => /config\./.test(s));
     w2.eval(read(path.join('dist', cfg)));
+    // 首屏引擎包先跑（懒加载包要复用它的 lunar 实例）
+    const engineScript = scripts.find((s) => /engine\.[0-9a-f]+\.js$/.test(s));
+    w2.eval(read(path.join('dist', engineScript)));
     w2.eval(read(path.join('dist', w2.__XJ_ASSETS__.ziwei)));
-    w2.eval(read(path.join('dist', w2.__XJ_ASSETS__.more)));
+    for (const url of Object.values(w2.__XJ_ASSETS__.more)) w2.eval(read(path.join('dist', url)));
     w2.eval(read(path.join('dist', w2.__XJ_ASSETS__.namedata)));
-    for (const s of scripts.filter((x) => x !== cfg)) w2.eval(read(path.join('dist', s)));
+    w2.eval(read(path.join('dist', w2.__XJ_ASSETS__.zeri)));
+    w2.eval(read(path.join('dist', w2.__XJ_ASSETS__.name)));
+    for (const s of scripts.filter((x) => x !== cfg && x !== engineScript)) w2.eval(read(path.join('dist', s)));
     await wait(200);
     const out = w2.document.getElementById('out-more').innerHTML;
     assert('更多页分享链接能按模块出结果（不报「未知操作：more」）', !out.includes('未知操作') && out.length > 0);

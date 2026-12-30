@@ -6,6 +6,10 @@ import { SHENGXIAO } from './tables.js';
 
 const { Solar } = lunarPkg;
 
+const ZHI = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+/** 两支相冲：相差 6 位。 */
+const isChong = (a, b) => ZHI.indexOf(a) >= 0 && ZHI.indexOf(b) >= 0 && (ZHI.indexOf(a) - ZHI.indexOf(b) + 12) % 12 === 6;
+
 /** 支持的事项清单：每类含直接宜词与关联宜词（黄历措辞）。 */
 export const TASKS = {
     嫁娶: { yi: ['嫁娶', '纳采', '订盟'], related: ['会亲友', '裁衣'], category: 'marriage' },
@@ -21,6 +25,24 @@ export const TASKS = {
     签约: { yi: ['立券', '交易'], related: ['纳财', '开市'], category: 'contract' },
     求医: { yi: ['求医', '治病'], related: ['针灸'], category: 'medical' },
     纳财: { yi: ['纳财'], related: ['开市', '立券', '交易'], category: 'contract' },
+    // —— 以下为扩充事项，口径同为「黄历宜忌 + 建除十二神」的传统通行简化口径 ——
+    作灶: { yi: ['作灶', '修造'], related: ['安床', '开市'], category: 'construction' },
+    安床: { yi: ['安床'], related: ['移徙', '入宅', '嫁娶'], category: 'move' },
+    纳畜: { yi: ['纳畜', '牧养'], related: ['进人口'], category: 'livestock' },
+    栽种: { yi: ['栽种', '种植'], related: ['开池', '牧养'], category: 'planting' },
+    剃头: { yi: ['理发', '剃头'], related: ['沐浴', '整手足甲'], category: 'grooming' },
+    沐浴: { yi: ['沐浴', '理发'], related: ['扫舍'], category: 'grooming' },
+    求嗣: { yi: ['求嗣', '祈福'], related: ['祭祀', '开光'], category: 'worship' },
+    开光: { yi: ['开光', '塑绘'], related: ['祭祀', '祈福'], category: 'worship' },
+    入殓: { yi: ['入殓', '成服'], related: ['移柩', '除服'], category: 'burial' },
+    立碑: { yi: ['立碑', '修坟'], related: ['安葬', '谢土'], category: 'burial' },
+    拆卸: { yi: ['拆卸'], related: ['修造', '动土'], category: 'construction' },
+    伐木: { yi: ['伐木', '破屋', '坏垣'], related: ['拆卸'], category: 'construction' },
+    掘井: { yi: ['掘井', '开池'], related: ['开渠'], category: 'construction' },
+    造仓: { yi: ['造仓', '修造'], related: ['开市'], category: 'construction' },
+    扫舍: { yi: ['扫舍', '解除'], related: ['沐浴'], category: 'cleaning' },
+    出货财: { yi: ['出货财', '交易'], related: ['开市', '纳财'], category: 'contract' },
+    捕捉: { yi: ['捕捉', '畋猎'], related: ['取渔'], category: 'hunting' },
 };
 
 /** 建除十二神（建除满平定执破危成收开闭）按事项大类的通行适配（简化口径）。 */
@@ -34,19 +56,24 @@ const ZHIXING_FAVOR = {
     worship: ['除', '满', '平', '定', '执', '成', '开'],
     contract: ['定', '成', '收', '开'],
     medical: ['除', '开'],
+    livestock: ['满', '成', '开', '收'],
+    planting: ['满', '成', '开', '除'],
+    grooming: ['除', '定', '成', '开'],
+    cleaning: ['除', '破', '平', '执'],
+    hunting: ['建', '执', '破', '成'],
 };
 
 /**
  * 当日结论。措辞必须与**实际命中的理由**一致——旧版只要分数够就写「无明显冲克」，
  * 于是「冲当事人属相」的日子也能顶着这句话进可用名单（AUDIT P2-5）。
  * @param {number} score
- * @param {{chongSelf:string|null, jiHit:string[], task:string}} ctx
+ * @param {{hard:string[], jiHit:string[], task:string}} ctx
  */
 const VERDICT = (score, ctx) => {
-    if (ctx.chongSelf) {
+    if (ctx.hard.length > 0) {
         return {
             verdict: '回避',
-            text: `当日冲${ctx.chongSelf}，正是当事人的属相：传统择日据此径直排除，不进推荐与可用名单。`,
+            text: `${ctx.hard.join('；')}：传统择日据此径直排除，不进推荐与可用名单。`,
             excluded: true,
         };
     }
@@ -108,11 +135,21 @@ export function computeZeri(input) {
         // 分数够高照样进可用名单。这里改成硬排除并单独标出来，盘面数据仍然保留可查。
         const chongSelf = shengXiao && chongShengXiao === shengXiao ? shengXiao : null;
         if (chongSelf) { score -= 2; reasons.push(`冲${shengXiao}（当事人属相，径直排除，-2）`); }
+        // 月破（日支冲月建）/ 岁破（日支冲年支）：传统择日的硬排除，与冲当事人同等待遇
+        const dayZhi = lunar.getDayInGanZhi().slice(-1);
+        const monthZhi = lunar.getMonthInGanZhi().slice(-1);
+        const yearZhi = lunar.getYearInGanZhi().slice(-1);
+        const yuePo = isChong(dayZhi, monthZhi);
+        const suiPo = isChong(dayZhi, yearZhi);
+        const hard = [];
+        if (chongSelf) hard.push(`当日冲${chongSelf}（当事人属相）`);
+        if (yuePo) { score -= 2; reasons.push(`月破（日支${dayZhi}冲月建${monthZhi}，径直排除，-2）`); hard.push(`月破（日支${dayZhi}冲月建${monthZhi}）`); }
+        if (suiPo) { score -= 2; reasons.push(`岁破（日支${dayZhi}冲年支${yearZhi}，径直排除，-2）`); hard.push(`岁破（日支${dayZhi}冲年支${yearZhi}）`); }
         if (zhixingSet.includes(zhiXing)) { score += 1; reasons.push(`建除${zhiXing}神利${task}（+1）`); }
         if (zhiXing === '破' && spec.category !== 'burial') { score -= 1; reasons.push('破日（-1）'); }
         if (zhiXing === '危' && spec.category !== 'travel' && spec.category !== 'worship') { score -= 1; reasons.push('危日（-1）'); }
 
-        const { verdict, text, excluded } = VERDICT(score, { chongSelf, jiHit, task });
+        const { verdict, text, excluded } = VERDICT(score, { hard, jiHit, task });
         dayList.push({
             date: solar.toYmd(),
             lunar: lunar.toString(),
@@ -120,6 +157,8 @@ export function computeZeri(input) {
             yi: yi.slice(0, 8),
             ji: ji.slice(0, 8),
             chong: chongShengXiao,
+            yuePo,
+            suiPo,
             zhiXing,
             score,
             reasons,
@@ -136,9 +175,9 @@ export function computeZeri(input) {
             startDate: start,
             days,
             shengXiao,
-            ruleNote: shengXiao
-                ? `宜忌与建除为传统通行口径（简化）；已给了当事人属相（${shengXiao}），凡当日冲该属相一律径直排除，不进推荐与可用名单。评分仅用于排序引导，不构成吉凶断语。`
-                : '宜忌与建除为传统通行口径（简化）；未给当事人属相，故未做冲属相排除。评分仅用于排序引导，不构成吉凶断语。',
+            ruleNote: `${shengXiao
+                ? `宜忌与建除为传统通行口径（简化）；已给了当事人属相（${shengXiao}），凡当日冲该属相一律径直排除，不进推荐与可用名单。`
+                : '宜忌与建除为传统通行口径（简化）；未给当事人属相，故未做冲属相排除。'}月破（日支冲月建）与岁破（日支冲年支）同样径直排除，与是否给属相无关。评分仅用于排序引导，不构成吉凶断语。`,
         },
         best: ranked.filter((d) => d.verdict === '推荐' && !d.excluded).slice(0, 5).map((d) => d.date),
         usable: ranked.filter((d) => d.verdict === '可用' && !d.excluded).slice(0, 5).map((d) => d.date),

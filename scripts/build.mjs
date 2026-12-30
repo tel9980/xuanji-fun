@@ -2,6 +2,8 @@ import { build } from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { TASKS } from '../engine/zeri.js';
+import { CHAR_WUXING, CANDIDATE_CHARS } from '../engine/name.js';
 
 const root = process.cwd();
 const dist = path.join(root, 'dist');
@@ -12,9 +14,8 @@ fs.mkdirSync(assets, { recursive: true });
 
 const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 8);
 
-async function bundle(entry, base) {
-    const r = await build({
-        entryPoints: [entry],
+function bundleOptions(shareLunar) {
+    return {
         bundle: true,
         format: 'iife',
         target: ['es2020'],
@@ -22,9 +23,26 @@ async function bundle(entry, base) {
         minify: true,
         legalComments: 'none',
         logLevel: 'silent',
-    });
+        // 懒加载包复用首屏包已加载的 lunar-javascript，不再各打一份 324KB。
+        alias: shareLunar ? { 'lunar-javascript': path.join(root, 'src', 'lunar-shim.js') } : undefined,
+    };
+}
+
+async function bundle(entry, base, opts = {}) {
+    const r = await build({ entryPoints: [entry], ...bundleOptions(opts.shareLunar) });
     const code = r.outputFiles[0].contents;
     const name = `${base}.${sha(code)}.js`;
+    fs.writeFileSync(path.join(assets, name), code);
+    console.log(`  dist/assets/${name}  ${(code.length / 1024).toFixed(1)}kb`);
+    return { name, size: code.length };
+}
+
+// 「更多」页 16 个模块各打一个小包，点哪个模块才加载哪个。
+async function bundleMoreModule(key) {
+    const contents = `import h from './more/${key}.js';\nwindow.XuanjiMoreHandlers = Object.assign(window.XuanjiMoreHandlers || {}, { ${key}: h });\n`;
+    const r = await build({ stdin: { contents, resolveDir: path.join(root, 'src'), loader: 'js' }, ...bundleOptions(true) });
+    const code = r.outputFiles[0].contents;
+    const name = `more-${key}.${sha(code)}.js`;
     fs.writeFileSync(path.join(assets, name), code);
     console.log(`  dist/assets/${name}  ${(code.length / 1024).toFixed(1)}kb`);
     return { name, size: code.length };
@@ -40,7 +58,11 @@ function copyAsset(file, base, ext) {
 
 const engine = await bundle('src/app.js', 'engine');
 const ziwei = await bundle('src/ziwei.js', 'engine-ziwei');
-const more = await bundle('src/more-bundle.js', 'more');
+const moreKeys = ['liuyao', 'meihua', 'qimen', 'daliuren', 'tarot', 'chenggu', 'xiaoliuren', 'fengshui', 'match', 'mbti', 'trend', 'numerology', 'xuankong', 'verify', 'caliber', 'trace'];
+const moreAssets = {};
+for (const key of moreKeys) moreAssets[key] = `assets/${(await bundleMoreModule(key)).name}`;
+const zeri = await bundle('src/zeri-entry.js', 'engine-zeri', { shareLunar: true });
+const nameEngine = await bundle('src/name-entry.js', 'engine-name', { shareLunar: true });
 const nameData = await bundle('src/name-data.js', 'namedata');
 const moreUi = copyAsset('more.js', 'moreui', 'js');
 const ui = copyAsset('ui.js', 'ui', 'js');
@@ -48,7 +70,19 @@ const css = copyAsset('style.css', 'style', 'css');
 const og = copyAsset('og.jpg', 'og', 'jpg');
 
 // 运行期配置（替代内联 script，这样 CSP 可以只允许 'self'）
-const configBuf = Buffer.from(`window.__XJ_ASSETS__ = ${JSON.stringify({ ziwei: `assets/${ziwei.name}`, more: `assets/${more.name}`, namedata: `assets/${nameData.name}` })};\n`);
+const configBuf = Buffer.from(
+    `window.__XJ_ASSETS__ = ${JSON.stringify({
+        ziwei: `assets/${ziwei.name}`,
+        more: moreAssets,
+        zeri: `assets/${zeri.name}`,
+        name: `assets/${nameEngine.name}`,
+        namedata: `assets/${nameData.name}`,
+    })};\n` +
+    `window.__XJ_META__ = ${JSON.stringify({
+        tasks: Object.keys(TASKS),
+        charWuxingCount: Object.keys(CHAR_WUXING).length,
+        candidateCharCount: CANDIDATE_CHARS.length,
+    })};\n`);
 const config = { name: `config.${sha(configBuf)}.js` };
 fs.writeFileSync(path.join(assets, config.name), configBuf);
 console.log(`  dist/assets/${config.name}  ${(configBuf.length / 1024).toFixed(1)}kb`);
@@ -60,7 +94,7 @@ const iconName = `icon.${sha(iconBuf)}.svg`;
 fs.writeFileSync(path.join(assets, iconName), iconBuf);
 console.log(`  dist/assets/${iconName}  ${(iconBuf.length / 1024).toFixed(1)}kb`);
 
-const version = sha(Buffer.concat([engine.name, ziwei.name, more.name, nameData.name, moreUi.name, ui.name, css.name, iconName, config.name].map((s) => Buffer.from(s))));
+const version = sha(Buffer.concat([engine.name, ziwei.name, ...Object.values(moreAssets), zeri.name, nameEngine.name, nameData.name, moreUi.name, ui.name, css.name, iconName, config.name].map((s) => Buffer.from(s))));
 
 const html = fs.readFileSync(path.join(root, 'web', 'index.html'), 'utf8')
     .replace('{{CSS}}', `assets/${css.name}`)
@@ -88,7 +122,7 @@ const manifest = {
 fs.writeFileSync(path.join(dist, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2));
 
 // Service Worker：预缓存首屏与全部带 hash 的资源，离线可开
-const precache = ['/', '/index.html', '/manifest.webmanifest', `/assets/${iconName}`, `/assets/${config.name}`, `/assets/${engine.name}`, `/assets/${more.name}`, `/assets/${moreUi.name}`, `/assets/${ui.name}`, `/assets/${css.name}`, `/assets/${ziwei.name}`, `/assets/${nameData.name}`];
+const precache = ['/', '/index.html', '/manifest.webmanifest', `/assets/${iconName}`, `/assets/${config.name}`, `/assets/${engine.name}`, `/assets/${moreUi.name}`, `/assets/${ui.name}`, `/assets/${css.name}`, `/assets/${ziwei.name}`, `/assets/${nameData.name}`, `/assets/${zeri.name}`, `/assets/${nameEngine.name}`, ...Object.values(moreAssets)];
 const sw = `// 由 scripts/build.mjs 生成，请勿手改
 const VERSION = '${version}';
 const CACHE = 'xuanji-' + VERSION;

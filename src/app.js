@@ -1,10 +1,12 @@
+import { Solar, Lunar, LunarMonth, LunarYear } from 'lunar-javascript';
 import { computeBazi } from '../engine/bazi.js';
 import { computeAlmanac } from '../engine/almanac.js';
-import { computeZeri, TASKS } from '../engine/zeri.js';
-import { assessName, generateNames, CHAR_WUXING, CANDIDATE_CHARS } from '../engine/name.js';
-import { computeWuge } from '../engine/wuge.js';
 import { CITIES } from '../engine/true-solar-time.js';
 import { citeFor } from '../engine/citations.js';
+
+// 首屏包把 lunar-javascript 实例挂到全局，懒加载包（更多 / 择日 / 起名）用 src/lunar-shim.js 复用同一份，
+// 避免每个包各打一份 324KB 的历法库。
+globalThis.__XJ_LUNAR__ = { Solar, Lunar, LunarMonth, LunarYear };
 
 // 12 个「更多」模块的引擎不打进首屏包，用户打开「更多」页时才加载（见 ensureMore）。
 const MORE_KEYS = ['liuyao', 'meihua', 'qimen', 'daliuren', 'tarot', 'chenggu', 'xiaoliuren', 'fengshui', 'match', 'mbti', 'trend', 'numerology',
@@ -59,18 +61,49 @@ function ensureZiwei() {
     return ziweiPromise;
 }
 
-let morePromise = null;
-function ensureMore() {
-    if (window.XuanjiMoreHandlers) return Promise.resolve(window.XuanjiMoreHandlers);
-    if (!morePromise) {
-        const url = (window.__XJ_ASSETS__ || {}).more;
-        if (!url) throw new Error('缺少更多模块引擎地址（构建产物异常）');
-        morePromise = loadScript(url).then(() => {
-            if (!window.XuanjiMoreHandlers) throw new Error('更多模块引擎加载失败');
-            return window.XuanjiMoreHandlers;
-        }).catch((e) => { morePromise = null; throw e; });
+// 「更多」页 16 个模块各是一个小包：点哪个模块才加载哪个。
+const morePromises = {};
+function ensureMore(key) {
+    const loaded = (window.XuanjiMoreHandlers || {})[key];
+    if (loaded) return Promise.resolve(loaded);
+    const url = ((window.__XJ_ASSETS__ || {}).more || {})[key];
+    if (!url) throw new Error(`缺少「${key}」模块引擎地址（构建产物异常）`);
+    if (!morePromises[key]) {
+        morePromises[key] = loadScript(url).then(() => {
+            const fn = (window.XuanjiMoreHandlers || {})[key];
+            if (!fn) throw new Error('更多模块引擎加载失败');
+            return fn;
+        }).catch((e) => { delete morePromises[key]; throw e; });
     }
-    return morePromise;
+    return morePromises[key];
+}
+
+let zeriPromise = null;
+function ensureZeri() {
+    if (window.XuanjiZeri) return Promise.resolve(window.XuanjiZeri);
+    if (!zeriPromise) {
+        const url = (window.__XJ_ASSETS__ || {}).zeri;
+        if (!url) throw new Error('缺少择日引擎地址（构建产物异常）');
+        zeriPromise = loadScript(url).then(() => {
+            if (!window.XuanjiZeri) throw new Error('择日引擎加载失败');
+            return window.XuanjiZeri;
+        }).catch((e) => { zeriPromise = null; throw e; });
+    }
+    return zeriPromise;
+}
+
+let nameEnginePromise = null;
+function ensureNameEngine() {
+    if (window.XuanjiName) return Promise.resolve(window.XuanjiName);
+    if (!nameEnginePromise) {
+        const url = (window.__XJ_ASSETS__ || {}).name;
+        if (!url) throw new Error('缺少起名引擎地址（构建产物异常）');
+        nameEnginePromise = loadScript(url).then(() => {
+            if (!window.XuanjiName) throw new Error('起名引擎加载失败');
+            return window.XuanjiName;
+        }).catch((e) => { nameEnginePromise = null; throw e; });
+    }
+    return nameEnginePromise;
 }
 
 let nameDataPromise = null;
@@ -101,8 +134,9 @@ const handlers = {
     almanac(args) {
         return ok({ result: computeAlmanac(args.date || undefined) });
     },
-    zeri(args) {
-        return ok({ result: computeZeri({ task: args.task, days: Number(args.days || 30), startDate: args.startDate || undefined, shengXiao: args.shengXiao || undefined }) });
+    async zeri(args) {
+        const mod = await ensureZeri();
+        return ok({ result: mod.computeZeri({ task: args.task, days: Number(args.days || 30), startDate: args.startDate || undefined, shengXiao: args.shengXiao || undefined }) });
     },
     async nameAssess(args) {
         await ensureNameData();
@@ -110,9 +144,10 @@ const handlers = {
         if (args.withBirth && args.year && args.month && args.day) {
             input.birth = sharedBirth(args);
         }
-        const result = assessName(input);
+        const mod = await ensureNameEngine();
+        const result = mod.assessName(input);
         // 五格是可选维度：缺笔画只标「未收录」，不影响五行评估
-        result.wuge = computeWuge(input.surname, input.givenName);
+        result.wuge = mod.computeWuge(input.surname, input.givenName);
         return ok({ result });
     },
     async nameGenerate(args) {
@@ -124,14 +159,18 @@ const handlers = {
             length: args.length || '12',
             avoidSurname: args.avoidSurname !== 'false',
         };
-        return ok({ result: generateNames(input) });
+        const mod = await ensureNameEngine();
+        return ok({ result: mod.generateNames(input) });
     },
     meta() {
+        // 择日事项与字库规模由构建脚本在打包时写入 window.__XJ_META__，
+        // 这样首屏包不必带上择日/起名引擎。
+        const m = window.__XJ_META__ || {};
         return ok({
-            tasks: Object.keys(TASKS),
+            tasks: m.tasks || [],
             cities: Object.keys(CITIES),
-            charWuxingCount: Object.keys(CHAR_WUXING).length,
-            candidateCharCount: CANDIDATE_CHARS.length,
+            charWuxingCount: m.charWuxingCount || 0,
+            candidateCharCount: m.candidateCharCount || 0,
             more: MORE_KEYS,
         });
     },
@@ -139,9 +178,7 @@ const handlers = {
         return ok({ result: { topic: args.topic || '', items: citeFor(args.topic) } });
     },
     ...Object.fromEntries(MORE_KEYS.map((k) => [k, async (args) => {
-        const mod = await ensureMore();
-        const fn = mod[k];
-        if (!fn) return fail(new Error(`未知操作：${k}`));
+        const fn = await ensureMore(k);
         return ok({ result: fn(args) });
     }])),
 };
@@ -160,6 +197,8 @@ window.Xuanji = {
     },
     ensureZiwei,
     ensureMore,
+    ensureZeri,
+    ensureNameEngine,
     ensureNameData,
     DISCLAIMER,
 };

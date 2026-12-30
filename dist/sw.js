@@ -1,19 +1,36 @@
 // 由 scripts/build.mjs 生成，请勿手改
-const VERSION = '3537bf4e';
+const VERSION = '495cd1c7';
 const CACHE = 'xuanji-' + VERSION;
 const PRECACHE = [
     "/",
     "/index.html",
     "/manifest.webmanifest",
     "/assets/icon.c16b0e58.svg",
-    "/assets/config.ae27c3b5.js",
-    "/assets/engine.20b0d764.js",
-    "/assets/more.0378fdf4.js",
-    "/assets/moreui.5bf40fc1.js",
-    "/assets/ui.611f2e21.js",
+    "/assets/config.60b5ae2b.js",
+    "/assets/engine.2be248fa.js",
+    "/assets/moreui.302d9361.js",
+    "/assets/ui.c1dc98bd.js",
     "/assets/style.2bfff0ca.css",
     "/assets/engine-ziwei.1e67295a.js",
-    "/assets/namedata.642bca51.js"
+    "/assets/namedata.642bca51.js",
+    "/assets/engine-zeri.b9919613.js",
+    "/assets/engine-name.28e91256.js",
+    "assets/more-liuyao.d8b2de72.js",
+    "assets/more-meihua.323d8a7a.js",
+    "assets/more-qimen.171fd68f.js",
+    "assets/more-daliuren.6edf0707.js",
+    "assets/more-tarot.1fba5abd.js",
+    "assets/more-chenggu.2779d5b8.js",
+    "assets/more-xiaoliuren.1d9f698a.js",
+    "assets/more-fengshui.757f9e32.js",
+    "assets/more-match.0136daef.js",
+    "assets/more-mbti.eebbd9f2.js",
+    "assets/more-trend.5d2481af.js",
+    "assets/more-numerology.c722cbd6.js",
+    "assets/more-xuankong.3e75672f.js",
+    "assets/more-verify.384bec4e.js",
+    "assets/more-caliber.1b15b8d7.js",
+    "assets/more-trace.bd0b54cb.js"
 ];
 
 self.addEventListener('install', (e) => {

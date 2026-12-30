@@ -51,6 +51,10 @@ const YI_PLAIN = {
     入殓: '入棺', 移柩: '移棺', 求嗣: '求子', 开仓: '开仓', 开渠: '挖渠',
     理发: '理发', 沐浴: '洗澡', 扫舍: '打扫', 解除: '解厄', 进人口: '添人进口',
     出货财: '出货收钱', 安机械: '装机器', 平治道涂: '修路', 入宅安香: '搬家和安神位',
+    作灶: '安灶台', 拆卸: '拆旧', 伐木: '砍树', 破屋: '拆旧屋', 坏垣: '拆旧墙',
+    掘井: '打井', 开池: '挖池塘', 开渠: '挖水渠', 造仓: '建仓房', 捕捉: '捕捉',
+    畋猎: '打猎', 取渔: '捕鱼', 牧养: '放养牲畜', 种植: '种植', 塑绘: '塑像画像',
+    成服: '穿丧服', 除服: '脱丧服', 谢土: '谢土', 整手足甲: '修指甲', 剃头: '剃头',
 };
 
 function details(title, body) {
@@ -461,7 +465,8 @@ function setTab(key, focus = false) {
     if (focus) target.focus();
     try { history.replaceState(null, '', `${location.pathname}${location.search}#${currentTab}`); } catch { /* 忽略 */ }
     if (currentTab === 'ziwei' && window.Xuanji.ensureZiwei) window.Xuanji.ensureZiwei().catch(() => {});
-    if (currentTab === 'more' && window.Xuanji.ensureMore) window.Xuanji.ensureMore().catch(() => {});
+    // 「更多」按模块懒加载：只预取当前选中的那个模块
+    if (currentTab === 'more' && window.Xuanji.ensureMore && activeMore) window.Xuanji.ensureMore(activeMore.key).catch(() => {});
 }
 
 // ---------- 更多模块 ----------

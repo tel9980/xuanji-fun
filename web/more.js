@@ -337,8 +337,9 @@
                 var lines = [];
                 lines.push('日干支：' + esc(meta.dayGanZhi) + '；占时：' + esc(meta.zhan) + '；月将：' + esc(meta.yuejiang) + '（月支 ' + esc(meta.monthZhi) + '）');
                 lines.push('四课：' + esc((r.four || []).map(function (c) { return (c.ben || '—') + (c.shang || '—'); }).join('  ')));
+                if (meta.method) lines.push('取传：' + esc(meta.method));
                 if (sc && sc.length) lines.push('三传（事情的开头、过程、结果）：' + esc(sc.join(' → ')));
-                else lines.push('四课之间没有出现相克，这一版还没能推出三传');
+                else lines.push('本盘未能推出三传（请核对日期与时辰）');
                 var body = U.leadCard('大六壬（实验性）',
                     sc && sc.length ? '三传：' + esc(sc.join(' → ')) : '四课无克，未出三传',
                     lines, (meta.note || ''));
@@ -962,7 +963,7 @@
         liuyao: '口径：卦象、纳甲、六亲六神按通行法本地计算，断语取传统六爻框架，非某一流派定本。',
         meihua: '口径：卦象与生克本地计算，断语取梅花易数通行框架。',
         qimen: '口径：时家转盘·拆补法（通行歌诀三元表），未覆盖全部奇门流派；断语属传统框架。',
-        daliuren: '实验性实现：四课无克时（昴星 / 遥克）本版未实现，结果须经典籍复核。',
+        daliuren: '实验性实现：九宗门（贼克·比用·涉害·遥克·昴星·别责·八专·伏吟·返吟）已落地，取传按通行口诀；涉害深浅与别责/八专细节各流派略有差异，尚未逐案对拍经典，结果须经典籍复核。',
         match: '简化判定：吉凶象计数法，仅供排序引导，不是任何流派的定量结论。',
         chenggu: '批语为白话自撰，非原版称骨歌诀原文，原版歌诀请自行对照。',
         fengshui: '坐向取自你填的 24 山读数，八宅口径本地计算，不能替代现场勘舆。',
