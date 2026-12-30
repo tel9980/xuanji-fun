@@ -44,6 +44,7 @@ const more = await bundle('src/more-bundle.js', 'more');
 const moreUi = copyAsset('more.js', 'moreui', 'js');
 const ui = copyAsset('ui.js', 'ui', 'js');
 const css = copyAsset('style.css', 'style', 'css');
+const og = copyAsset('og.jpg', 'og', 'jpg');
 
 // 运行期配置（替代内联 script，这样 CSP 可以只允许 'self'）
 const configBuf = Buffer.from(`window.__XJ_ASSETS__ = ${JSON.stringify({ ziwei: `assets/${ziwei.name}`, more: `assets/${more.name}` })};\n`);
@@ -67,6 +68,7 @@ const html = fs.readFileSync(path.join(root, 'web', 'index.html'), 'utf8')
     .replace('{{CONFIG}}', `assets/${config.name}`)
     .replace('{{MOREUI}}', `assets/${moreUi.name}`)
     .replace('{{UI}}', `assets/${ui.name}`)
+    .replace('{{OG}}', `assets/${og.name}`)
     .replaceAll('/assets/icon.svg', `/assets/${iconName}`);
 fs.writeFileSync(path.join(dist, 'index.html'), html);
 

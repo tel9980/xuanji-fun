@@ -155,3 +155,6 @@ button.ghost:hover { color: var(--ink); border-color: #55506d; }
   .lead-note, .zw-minor, .bar-val { color: #444; }
   a[href]::after { content: ""; }
 }
+
+/* 口径标注（简化 / 实验性实现提示） */
+.note.caution { color: var(--gold); border-left: 2px solid var(--gold); padding: 4px 0 4px 10px; background: var(--card2); border-radius: 0 6px 6px 0; }

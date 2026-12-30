@@ -195,6 +195,7 @@ function renderZiwei(r) {
         <div class="minor">${esc((p.minorStars || []).join('、'))}</div>
         <div class="minor">${esc((p.adjectiveStars || []).slice(0, 8).join('、'))}</div></div>`).join('')}</div>`);
     if (r.meta?.notes?.length) s += details('口径说明', `<ul>${r.meta.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
+    s += details('名词解释（命宫、主星、四化、大限）', `<ul class="plain">${GLOSSARY.ziwei.map(([k, v]) => `<li><b>${esc(k)}：</b>${esc(v)}</li>`).join('')}</ul>`);
     return s;
 }
 
@@ -206,6 +207,7 @@ function renderName(r) {
             '这些只是按五行搭配筛出来的，读音顺不顺口、寓意喜不喜欢，还要你自己把关。');
         if (r.favor) s += details('喜用依据', `<div>${pills(r.favor.favorable || [], 'good')} ${esc(r.favor.rule || '')}</div><p class="note">${esc(r.favor.note || '')}</p>`);
         const notes = [...(r.meta?.notes || []), ...(r.notes || [])];
+        notes.push('本版只做五行搭配；五格笔画与诗文出处尚未并入（缺字库数据，不做估算）。');
         if (notes.length) s += details('口径说明', `<ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
         return s;
     }
@@ -216,6 +218,7 @@ function renderName(r) {
     ], '名字好不好，读音、寓意、喜不喜欢比五行更重要，这里只是传统口径的参考。');
     if (r.favor) s += details('喜用依据', `<div>${pills(r.favor.favorable || [], 'good')} ${esc(r.favor.rule || '')}</div><p class="note">${esc(r.favor.note || '')}</p>`);
     if (r.sources?.length) s += details('口径出处', `<ul>${r.sources.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`);
+    s += details('口径说明', '<ul><li>本版只按五行与字库口径评估；五格笔画与诗文出处尚未并入（缺字库数据，不做估算）。</li></ul>');
     return s;
 }
 
@@ -230,6 +233,7 @@ function renderZeri(r) {
     let s = leadCard(`什么时候办「${r.meta.task}」`, `${r.meta.startDate} 起 ${r.meta.days} 天：最推荐 ${best.length} 天，可以考虑 ${usable.length} 天，不建议 ${avoid.length} 天`,
         bestLines.length ? bestLines : ['这段时间里没有特别推荐的日子，可以把范围放宽再筛。'], r.meta.ruleNote);
     const rows = days.filter((d) => d.verdict === '推荐' || d.verdict === '可用').slice(0, 20);
+    s += details('名词解释（建除、黄道黑道、冲煞）', `<ul class="plain">${GLOSSARY.zeri.map(([k, v]) => `<li><b>${esc(k)}：</b>${esc(v)}</li>`).join('')}</ul>`);
     s += details('专业细节（全部日期与打分理由）', `<table><tr><th>日期</th><th>农历</th><th>干支</th><th>建除</th><th>冲</th><th>判定</th><th>理由</th></tr>${rows.map((d) => `<tr>
         <td>${esc(d.date)}</td><td>${esc(d.lunar)}</td><td>${esc(d.dayGanZhi)}</td><td>${esc(d.zhiXing)}</td><td>${esc(d.chong)}</td>
         <td><span class="pill ${d.verdict === '推荐' ? 'good' : 'mid'}">${esc(d.verdict)}</span></td><td>${esc((d.reasons || []).join('；'))}</td></tr>`).join('') || '<tr><td colspan="7">无符合条件日期</td></tr>'}</table>
@@ -238,6 +242,25 @@ function renderZeri(r) {
 }
 
 const RENDER = { almanac: renderAlmanac, bazi: renderBazi, ziwei: renderZiwei, name: renderName, zeri: renderZeri };
+
+// 各模块的名词解释（只解释「怎么读」，不做吉凶断言）
+const GLOSSARY = {
+    ziwei: [
+        ['命宫', '命盘的主位，传统上用来讲性格底色与人生主轴'],
+        ['主星', '紫微、天机、太阳等十四颗主星；落在哪个宫，就看那个宫位的调性'],
+        ['四化', '禄、权、科、忌——标记星曜的「力道变化」，不是好坏判决'],
+        ['大限', '每十年走一个宫位段落，相当于阶段运'],
+        ['五行局', '水二局 / 木三局 / 金四局 / 土五局 / 火六局，决定起大限的岁数'],
+        ['空宫', '该宫没有主星，传统上要借对宫主星来看'],
+    ],
+    zeri: [
+        ['建除十二神', '建、除、满、平、定、执、破、危、成、收、开、闭，每天轮一个，用来粗判宜忌'],
+        ['黄道 / 黑道', '民间择日的通行分法：黄道日偏吉、黑道日偏忌'],
+        ['冲煞', '当天干支与某生肖相冲；办大事可避开冲自己属相的日子'],
+        ['值日星神', '当天轮值的吉神或凶神'],
+        ['打分', '本页的分数是把多项传统宜忌按固定权重相加，属简化口径'],
+    ],
+};
 
 function collect(form) {
     const args = {};
@@ -428,7 +451,7 @@ function initMore() {
     const select = (mod) => {
         activeMore = mod;
         $$('#more-chips button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.more === mod.key)));
-        form.innerHTML = `${mod.hint ? `<p class="note">${esc(mod.hint)}</p>` : ''}${mod.form}
+        form.innerHTML = `${mod.hint ? `<p class="note">${esc(mod.hint)}</p>` : ''}${mod.caution ? `<p class="note caution">${esc(mod.caution)}</p>` : ''}${mod.form}
             <div class="row"><button type="submit">算一下</button></div>`;
         form.dataset.form = mod.key;
         fillCitySelects(form);
