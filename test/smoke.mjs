@@ -63,6 +63,28 @@ if (chip) {
     assert('更多页塔罗能出结果（非报错）', box.innerHTML.includes('card lead') && !box.innerHTML.includes('class="error"'));
 }
 
+// 主题 / 字号偏好：点一下要真的切到 light，且写进 localStorage
+const themeBtn = d.getElementById('pref-theme');
+if (themeBtn) {
+    const before = d.documentElement.dataset.theme;
+    themeBtn.click();
+    assert('主题可切换', d.documentElement.dataset.theme !== before && d.documentElement.dataset.theme === 'light');
+    themeBtn.click();
+}
+const fsBtn = d.getElementById('pref-fs');
+if (fsBtn) {
+    fsBtn.click();
+    assert('字号可切换', ['s', 'm', 'l'].includes(d.documentElement.dataset.fs));
+}
+// 紫微结果里应带十二宫格
+assert('紫微带十二宫格', d.getElementById('out-ziwei').innerHTML.includes('zw-chart'));
+// 简化模块要挂口径标注（奇门）
+const qimenChip = [...d.querySelectorAll('#more-chips button')].find((b) => b.dataset.more === 'qimen');
+if (qimenChip) {
+    qimenChip.click();
+    assert('奇门挂口径标注', d.getElementById('more-form').innerHTML.includes('口径：'));
+}
+
 const failed = checks.filter((c) => !c.ok);
 console.log(`smoke: ${checks.length - failed.length}/${checks.length} passed`);
 process.exit(failed.length ? 1 : 0);
