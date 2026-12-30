@@ -12,17 +12,64 @@ function pills(list, cls = '') { return (list || []).map((x) => `<span class="pi
 function showError(box, res) { box.innerHTML = `<div class="error">${esc(res.error || '计算失败')}</div>`; }
 function dateParts(ymd) { const [y, m, d] = ymd.split('-').map(Number); return { y, m, d }; }
 
+// ---------- 通俗解读：先给大白话结论，技术细节折叠在下面 ----------
+const SHISHEN_KEY = {
+    比肩: '同辈、朋友、靠自己', 劫财: '竞争、合作、花钱',
+    食神: '才华、口福、表达', 伤官: '创意、锋芒、嘴上不留情',
+    正财: '稳定收入、务实', 偏财: '外快、人缘、机会',
+    正官: '规矩、责任、职位', 七杀: '压力、魄力、挑战',
+    正印: '长辈、学习、被照顾', 偏印: '直觉、冷门、独处',
+};
+const STAR_KEY = {
+    紫微: '稳重、有主见、爱面子', 天机: '聪明、反应快、想得多',
+    太阳: '热情、外向、爱表现', 武曲: '务实、果断、重钱财',
+    天同: '温和、随和、图舒服', 廉贞: '重原则、有个性、是非分明',
+    天府: '稳、保守、会存钱', 太阴: '细腻、内敛、重感情',
+    贪狼: '多才多艺、欲望强、会交际', 巨门: '口才好、爱分析、容易多疑',
+    天相: '随和、会协调、爱面子', 天梁: '老成、有原则、爱照顾人',
+    七杀: '果断、冲劲足、变化大', 破军: '敢破敢立、不安于现状',
+};
+
+// 黄历宜忌常见词的白话注释（只解释词义，不改吉凶判断）
+const YI_PLAIN = {
+    订盟: '定亲', 纳采: '提亲送礼', 嫁娶: '结婚', 开市: '开业', 入宅: '搬进新家',
+    移徙: '搬家', 安床: '安放新床', 动土: '动工', 修造: '装修', 祈福: '许愿求福',
+    祭祀: '祭拜', 求医: '看病', 立券: '签合同', 交易: '做买卖', 栽种: '种东西',
+    安葬: '办丧事', 破土: '破土动工', 出行: '出远门', 赴任: '上任', 开光: '开光',
+    会亲友: '会客访友', 纳财: '收账进财', 纳畜: '买牲口', 竖柱: '立柱子', 上梁: '上梁',
+    盖屋: '盖房', 起基: '打地基', 造桥: '修桥', 修坟: '修坟', 立碑: '立碑',
+    入殓: '入棺', 移柩: '移棺', 求嗣: '求子', 开仓: '开仓', 开渠: '挖渠',
+    理发: '理发', 沐浴: '洗澡', 扫舍: '打扫', 解除: '解厄', 进人口: '添人进口',
+    出货财: '出货收钱', 安机械: '装机器', 平治道涂: '修路', 入宅安香: '搬家和安神位',
+};
+
+function details(title, body) {
+    return `<details class="more"><summary>${esc(title)}</summary>${body}</details>`;
+}
+function leadCard(title, big, lines, note) {
+    return `<div class="card lead"><h2>${esc(title)}</h2>${big ? `<p class="big">${esc(big)}</p>` : ''}
+        <ul class="plain">${(lines || []).map((x) => `<li>${x}</li>`).join('')}</ul>
+        ${note ? `<p class="note">${esc(note)}</p>` : ''}</div>`;
+}
+
 function renderAlmanac(r) {
     const g = r.ganzhi, p = r.positions, j = r.jieQi, h = r.dailyHexagram;
-    let s = card('干支与历法', `<div class="grid">
+    const yi = r.yi || [], ji = r.ji || [];
+    const list = (arr, n = 8) => arr.slice(0, n).map((x) => (YI_PLAIN[x] ? `${x}（${YI_PLAIN[x]}）` : x)).join('、') + (arr.length > n ? ` 等 ${arr.length} 项` : '');
+    let s = leadCard('今天能做什么', `${r.meta.date} · 农历${r.lunarDate}`, [
+        `<b>适合：</b>${esc(list(yi))}`,
+        `<b>不太适合：</b>${esc(list(ji))}`,
+        `<b>属${esc(r.chong.shengXiao)}的人：</b>今天和当日相冲，办事多留个心眼`,
+        `<b>讨个好彩头：</b>财神在${esc(p.caiShen)}，喜神在${esc(p.xiShen)}，福神在${esc(p.fuShen)}`,
+    ], '传统民俗口径，图个心安，别当真。');
+    s += details('专业细节（干支、节气、吉神凶煞）', `<div class="grid">
         ${kv('公历', r.meta.date)}${kv('农历', r.lunarDate)}${kv('干支（立春界）', `${g.year}年 ${g.month}月 ${g.day}日`)}
         ${kv('生肖（立春界）', g.shengXiao)}${kv('建除十二神', r.zhiXing)}${kv('月相', r.yueXiang)}
         ${kv('上一节气', `${j.prev.name} · ${j.prev.date}`)}${kv('下一节气', `${j.next.name} · ${j.next.date}`)}
         ${kv('二十八宿', `${r.xiu.xiu} · ${r.xiu.zheng} · ${r.xiu.animal}`)}
-    </div>`);
-    s += card('宜忌与冲煞', `<div class="grid">${kv('宜', r.yi.join('、'))}${kv('忌', r.ji.join('、'))}${kv('冲煞', `${r.chong.text} · ${r.chong.sha}`)}${kv('彭祖百忌', `${r.pengZu.gan} / ${r.pengZu.zhi}`)}</div>
-        <h3>吉神</h3><div>${pills(r.jiShen, 'good')}</div><h3>凶煞</h3><div>${pills(r.xiongSha, 'bad')}</div>`);
-    s += card('方位与每日一卦', `<div class="grid">${kv('财神', p.caiShen)}${kv('喜神', p.xiShen)}${kv('阳贵', p.yangGui)}${kv('阴贵', p.yinGui)}${kv('福神', p.fuShen)}</div>
+        ${kv('冲煞', `${r.chong.text} · ${r.chong.sha}`)}${kv('彭祖百忌', `${r.pengZu.gan} / ${r.pengZu.zhi}`)}
+    </div><h3>吉神</h3><div>${pills(r.jiShen, 'good')}</div>
+        <h3>凶煞</h3><div>${pills(r.xiongSha, 'bad')}</div>
         <h3>每日一卦 · ${esc(h.symbol)} ${esc(h.name)}</h3><p class="note">${esc(h.gist)}</p>`);
     if (r.meta.boundaryNote) s += `<p class="note">${esc(r.meta.boundaryNote)}</p>`;
     return s;
@@ -30,6 +77,20 @@ function renderAlmanac(r) {
 
 function renderBazi(r) {
     const ps = r.pillars, dm = r.dayMaster, w = r.wuxing, st = r.strength, ss = r.shenSha || {};
+    const nowYear = new Date().getFullYear();
+    const cur = (r.daYun || []).find((d) => nowYear >= d.startYear && nowYear <= d.endYear);
+    const liu = (r.liuNian || []).find((d) => d.year === nowYear) || (r.liuNian || [])[0];
+    const entries = Object.entries(w.counts || {}).sort((a, b) => b[1] - a[1]);
+    const missing = entries.filter(([, v]) => v === 0).map(([k]) => k);
+    const lines = [
+        `<b>日主：</b>${esc(dm.gan)}${esc(dm.wuxing)}（${esc(dm.yinYang)}${esc(dm.wuxing)}），八字里代表「你自己」，其余七个字都围着它转`,
+        `<b>五行分布：</b>${esc(entries.map(([k, v]) => `${k}${v}`).join(' '))}${missing.length ? `，缺${esc(missing.join('、'))}` : '，五类都有'}`,
+        `<b>旺衰：</b>${esc(st.state)} —— ${esc(st.favorable)}`,
+    ];
+    if (cur) lines.push(`<b>现在的大运：</b>${esc(cur.ganZhi)}（${esc(cur.startYear)}–${esc(cur.endYear)}），传统上管这十年的主旋律`);
+    if (liu) lines.push(`<b>${esc(liu.year)} 年：</b>${esc(liu.ganZhi)} 年，十神为「${esc(liu.shiShenGan)}」${SHISHEN_KEY[liu.shiShenGan] ? `（传统上指${esc(SHISHEN_KEY[liu.shiShenGan])}）` : ''}`);
+    let s = leadCard('一句话看懂', `你是 ${dm.gan}${dm.wuxing} 日主（${dm.yinYang}${dm.wuxing}）`, lines, st.note);
+
     let tbl = `<table><tr><th>四柱</th><th>干支</th><th>纳音</th><th>藏干 / 十神</th><th>主星</th><th>旬空</th></tr>`;
     for (const [k, label] of [['year', '年柱'], ['month', '月柱'], ['day', '日柱'], ['hour', '时柱']]) {
         const p = ps[k]; if (!p) continue;
@@ -38,51 +99,82 @@ function renderBazi(r) {
             <td>${esc(p.shiShenGan)}</td><td>${esc(p.xunKong)}</td></tr>`;
     }
     tbl += '</table>';
-    let s = card('四柱与日主', `<div class="grid">${kv('日主', `${dm.gan} · ${dm.wuxing} · ${dm.yinYang}`)}${kv('旺衰（简化）', st.state)}${kv('五行计数', Object.entries(w.counts || {}).map(([k, v]) => `${k}${v}`).join(' · '))}${kv('生肖', r.meta?.shengXiao || '')}</div>
-        <p class="note">${esc(st.favorable)}　${esc(st.note || '')}</p>${tbl}`);
-    if (r.qiYun || r.jiaoYun) s += card('起运与交运', `<div class="grid">${kv('起运', r.qiYun?.text || '')}${kv('交运', r.jiaoYun?.text || '')}${kv('胎元', ss.taiYuan || '')}${kv('命宫', ss.mingGong || '')}${kv('身宫', ss.shenGong || '')}</div>`);
-    if (r.daYun?.length) s += card('大运', `<table><tr><th>干支</th><th>起止年份</th><th>起运岁数</th><th>天干十神</th></tr>${r.daYun.map((d) => `<tr><td>${esc(d.ganZhi)}</td><td>${esc(d.startYear)}–${esc(d.endYear)}</td><td>${esc(d.startAge)}</td><td>${esc(d.shiShenGan)}</td></tr>`).join('')}</table>`);
-    if (r.liuNian?.length) s += card('流年', `<div>${r.liuNian.map((d) => `<span class="pill">${esc(d.year)} ${esc(d.ganZhi)} ${esc(d.shiShenGan)}</span>`).join('')}</div>`);
-    if (ss.stars?.length) s += card('神煞', `<div>${ss.stars.map((x) => `<span class="pill ${x.type === '吉星' ? 'good' : 'bad'}">${esc(x.name)} · ${esc((x.hits || []).map((h) => h.pillar).join('、'))}</span>`).join('')}</div>`);
-    if (r.tiaoHou) s += card('穷通宝鉴调候', `<div class="grid">${kv('日干 / 季令', `${r.tiaoHou.dayGan} / ${r.tiaoHou.season}`)}${kv('喜', (r.tiaoHou.xi || []).join('、'))}${kv('忌', (r.tiaoHou.ji || []).join('、'))}</div><p class="note">${esc(r.tiaoHou.why || '')}${r.tiaoHou.source ? ` ——《${esc(r.tiaoHou.source.book)}》` : ''}</p>`);
-    if (r.meta?.notes?.length) s += card('口径说明', `<ul>${r.meta.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
+    s += details('专业细节（四柱、大运、神煞、调候）', `${tbl}
+        <h3>起运与交运</h3><div class="grid">${kv('起运', r.qiYun?.text || '')}${kv('交运', r.jiaoYun?.text || '')}${kv('胎元', ss.taiYuan || '')}${kv('命宫', ss.mingGong || '')}${kv('身宫', ss.shenGong || '')}</div>
+        ${r.daYun?.length ? `<h3>大运</h3><table><tr><th>干支</th><th>起止年份</th><th>起运岁数</th><th>天干十神</th></tr>${r.daYun.map((d) => `<tr><td>${esc(d.ganZhi)}</td><td>${esc(d.startYear)}–${esc(d.endYear)}</td><td>${esc(d.startAge)}</td><td>${esc(d.shiShenGan)}</td></tr>`).join('')}</table>` : ''}
+        ${r.liuNian?.length ? `<h3>流年</h3><div>${r.liuNian.map((d) => `<span class="pill">${esc(d.year)} ${esc(d.ganZhi)} ${esc(d.shiShenGan)}</span>`).join('')}</div>` : ''}
+        ${ss.stars?.length ? `<h3>神煞</h3><div>${ss.stars.map((x) => `<span class="pill ${x.type === '吉星' ? 'good' : 'bad'}">${esc(x.name)} · ${esc((x.hits || []).map((hh) => hh.pillar).join('、'))}</span>`).join('')}</div>` : ''}
+        ${r.tiaoHou ? `<h3>穷通宝鉴调候</h3><div class="grid">${kv('日干 / 季令', `${r.tiaoHou.dayGan} / ${r.tiaoHou.season}`)}${kv('喜', (r.tiaoHou.xi || []).join('、'))}${kv('忌', (r.tiaoHou.ji || []).join('、'))}</div><p class="note">${esc(r.tiaoHou.why || '')}${r.tiaoHou.source ? ` ——《${esc(r.tiaoHou.source.book)}》` : ''}</p>` : ''}
+        ${(r.zhiRelations || []).length ? `<h3>刑冲合害</h3><div>${r.zhiRelations.map((x) => `<span class="pill ${x.tone === '吉' ? 'good' : 'bad'}">${esc(x.text)}</span>`).join('')}</div>` : ''}
+        ${r.meta?.notes?.length ? `<h3>口径说明</h3><ul>${r.meta.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}`);
+
+    s += details('名词解释（日主、十神、大运、流年）', `<ul class="plain">
+        <li><b>日主：</b>日柱的天干，代表你自己。</li>
+        <li><b>十神：</b>其他字和日主之间的十种关系，用来看性格和事的倾向。本盘里出现的：${esc([...new Set([ps.year?.shiShenGan, ps.month?.shiShenGan, ps.hour?.shiShenGan].filter(Boolean))].map((n) => `${n}（${SHISHEN_KEY[n] || '传统术语'}）`).join('、'))}。</li>
+        <li><b>大运：</b>每十年一换的一段运势。</li>
+        <li><b>流年：</b>每一年的干支。</li>
+        <li><b>神煞：</b>传统命理里的附加标记（贵人、桃花、驿马等），只作参考。</li>
+    </ul>`);
     return s;
 }
 
 function renderZiwei(r) {
-    let s = card('命盘概览', `<div class="grid">${kv('五行局', r.fiveElementsClass || '')}${kv('命主', r.soul || '')}${kv('身主', r.body || '')}
-        ${kv('公历', r.meta?.solar || '')}${kv('农历', r.meta?.lunar || '')}${kv('时辰', r.meta?.hourZhi || '')}</div>`);
+    const ming = (r.palaces || []).find((p) => p.palace === '命宫');
+    const stars = (ming?.majorStars || []).map((x) => (typeof x === 'string' ? x : x.name));
+    const kw = stars.map((n) => `<li><b>${esc(n)}：</b>${esc(STAR_KEY[n] || '')}</li>`).join('');
+    let s = leadCard('命盘一句话', `命宫在${ming?.stemBranch || '—'}，主星：${stars.length ? stars.join('、') : '无主星（空宫）'}`, [
+        `<b>命主 / 身主：</b>${esc(r.soul || '')} / ${esc(r.body || '')}`,
+        `<b>五行局：</b>${esc(r.fiveElementsClass || '')}`,
+        `<b>出生信息：</b>公历 ${esc(r.meta?.solar || '')}，农历 ${esc(r.meta?.lunar || '')}，${esc(r.meta?.hourZhi || '')}时`,
+    ], '命宫主星是紫微里最常被拿来说「性格底色」的位置，下面的关键词是传统通行说法，仅供娱乐。');
+    if (kw) s += `<div class="card"><h2>命宫主星关键词</h2><ul class="plain">${kw}</ul></div>`;
+
     const order = ['命宫', '兄弟', '夫妻', '子女', '财帛', '疾厄', '迁移', '奴仆', '官禄', '田宅', '福德', '父母'];
     const ps = [...(r.palaces || [])].sort((a, b) => order.indexOf(a.palace) - order.indexOf(b.palace));
-    s += card('十二宫', `<div class="palace-grid">${ps.map((p) => `<div class="palace"><b>${esc(p.palace)} ${esc(p.stemBranch || '')}</b>
-        <div>${esc((p.majorStars || []).map((x) => typeof x === 'string' ? x : `${x.name}(${x.brightness || ''})`).join('、'))}</div>
+    s += details('专业细节（十二宫全盘）', `<div class="palace-grid">${ps.map((p) => `<div class="palace"><b>${esc(p.palace)} ${esc(p.stemBranch || '')}</b>
+        <div>${esc((p.majorStars || []).map((x) => (typeof x === 'string' ? x : `${x.name}(${x.brightness || ''})`)).join('、'))}</div>
         <div class="minor">${esc((p.minorStars || []).join('、'))}</div>
         <div class="minor">${esc((p.adjectiveStars || []).slice(0, 8).join('、'))}</div></div>`).join('')}</div>`);
-    if (r.meta?.notes?.length) s += card('口径说明', `<ul>${r.meta.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
+    if (r.meta?.notes?.length) s += details('口径说明', `<ul>${r.meta.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
     return s;
 }
 
 function renderName(r) {
     const isGen = Array.isArray(r.candidates);
-    let s = card(isGen ? '候选名' : '评估结论', isGen
-        ? `<div class="grid">${r.candidates.map((c) => `<div class="kv"><span class="v">${esc(c.name)}</span><span class="k">${esc((c.chars || []).map((x) => `${x.char}·${x.wuxing || ''}`).join(' '))}　${esc(c.match || '')}</span></div>`).join('')}</div>`
-        : `<div class="grid">${kv('姓名', r.meta?.name || '')}${kv('判定', r.verdict?.verdict || '')}${kv('说明', r.verdict?.text || '')}</div>
-           <h3>逐字五行</h3><table><tr><th>字</th><th>五行</th><th>字库状态</th></tr>${(r.chars || []).map((d) => `<tr><td>${esc(d.char)}</td><td>${esc(d.wuxing || '未收录')}</td><td>${esc(d.status)}</td></tr>`).join('')}</table>`);
-    if (r.favor) s += card('喜用倾向', `<div>${pills(r.favor.favorable || [], 'good')} ${esc(r.favor.rule || '')}</div><p class="note">${esc(r.favor.note || '')}</p>`);
-    if (r.sources?.length) s += card('口径出处', `<ul>${r.sources.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`);
-    const notes = [...(r.meta?.notes || []), ...(r.notes || [])];
-    if (notes.length) s += `<p class="note">${esc(notes.join('；'))}</p>`;
+    if (isGen) {
+        const list = (r.candidates || []).map((c) => `<b>${esc(c.name)}</b> —— ${esc((c.chars || []).map((x) => `${x.char}（${x.wuxing || '未收录'}）`).join('、'))}；${esc(c.match || '')}`);
+        let s = leadCard('候选名', `按你的喜用挑了 ${(r.candidates || []).length} 个名字`, list,
+            '这些只是按五行搭配筛出来的，读音顺不顺口、寓意喜不喜欢，还要你自己把关。');
+        if (r.favor) s += details('喜用依据', `<div>${pills(r.favor.favorable || [], 'good')} ${esc(r.favor.rule || '')}</div><p class="note">${esc(r.favor.note || '')}</p>`);
+        const notes = [...(r.meta?.notes || []), ...(r.notes || [])];
+        if (notes.length) s += details('口径说明', `<ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
+        return s;
+    }
+    const chars = r.chars || [];
+    let s = leadCard('这个名字怎么样', r.meta?.name || '', [
+        `<b>逐字五行：</b>${esc(chars.map((c) => (c.wuxing ? `${c.char}（${c.wuxing}）` : `${c.char}（未收录，不计分）`)).join('、'))}`,
+        `<b>判定：</b>${esc(r.verdict?.verdict || '')} —— ${esc(r.verdict?.text || '')}`,
+    ], '名字好不好，读音、寓意、喜不喜欢比五行更重要，这里只是传统口径的参考。');
+    if (r.favor) s += details('喜用依据', `<div>${pills(r.favor.favorable || [], 'good')} ${esc(r.favor.rule || '')}</div><p class="note">${esc(r.favor.note || '')}</p>`);
+    if (r.sources?.length) s += details('口径出处', `<ul>${r.sources.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`);
     return s;
 }
 
 function renderZeri(r) {
-    let s = card('筛选概览', `<div class="grid">${kv('事项', r.meta.task)}${kv('范围', `${r.meta.startDate} 起 ${r.meta.days} 天`)}${kv('推荐日', (r.best || []).join('、') || '无')}${kv('可用日', (r.usable || []).join('、') || '无')}${kv('排除数', r.excludedCount)}</div>
-        <p class="note">${esc(r.meta.ruleNote)}</p>`);
-    const rows = (r.days || []).filter((d) => d.verdict === '推荐' || d.verdict === '可用').slice(0, 20);
-    s += card('推荐 / 可用日明细', `<table><tr><th>日期</th><th>农历</th><th>干支</th><th>建除</th><th>冲</th><th>判定</th><th>理由</th></tr>${rows.map((d) => `<tr>
+    const days = r.days || [];
+    const byDate = Object.fromEntries(days.map((d) => [d.date, d]));
+    const best = r.best || [], usable = r.usable || [], avoid = r.avoid || [];
+    const bestLines = best.slice(0, 5).map((d) => {
+        const day = byDate[d];
+        return `<b>${esc(d)}</b>${day ? `（${esc(day.lunar)}，${esc(day.dayGanZhi)}日）—— ${esc(day.verdictText || '')}` : ''}`;
+    });
+    let s = leadCard(`什么时候办「${r.meta.task}」`, `${r.meta.startDate} 起 ${r.meta.days} 天：最推荐 ${best.length} 天，可以考虑 ${usable.length} 天，不建议 ${avoid.length} 天`,
+        bestLines.length ? bestLines : ['这段时间里没有特别推荐的日子，可以把范围放宽再筛。'], r.meta.ruleNote);
+    const rows = days.filter((d) => d.verdict === '推荐' || d.verdict === '可用').slice(0, 20);
+    s += details('专业细节（全部日期与打分理由）', `<table><tr><th>日期</th><th>农历</th><th>干支</th><th>建除</th><th>冲</th><th>判定</th><th>理由</th></tr>${rows.map((d) => `<tr>
         <td>${esc(d.date)}</td><td>${esc(d.lunar)}</td><td>${esc(d.dayGanZhi)}</td><td>${esc(d.zhiXing)}</td><td>${esc(d.chong)}</td>
-        <td><span class="pill ${d.verdict === '推荐' ? 'good' : 'mid'}">${esc(d.verdict)}</span></td><td>${esc(d.reasons.join('；'))}</td></tr>`).join('') || '<tr><td colspan="7">无符合条件日期</td></tr>'}</table>`);
-    if (r.avoid?.length) s += card('回避日', `<div>${r.avoid.map((a) => `<span class="pill bad">${esc(a)}</span>`).join('')}</div>`);
+        <td><span class="pill ${d.verdict === '推荐' ? 'good' : 'mid'}">${esc(d.verdict)}</span></td><td>${esc((d.reasons || []).join('；'))}</td></tr>`).join('') || '<tr><td colspan="7">无符合条件日期</td></tr>'}</table>
+        ${avoid.length ? `<h3>回避的日子（${avoid.length} 天）</h3><div>${avoid.map((a) => `<span class="pill bad">${esc(a)}</span>`).join('')}</div>` : ''}`);
     return s;
 }
 
@@ -162,3 +254,4 @@ init().catch((err) => {
     const box = document.getElementById('out-almanac');
     if (box) box.innerHTML = `<div class="error">初始化失败：${esc((err && err.message) || err)}</div>`;
 });
+
