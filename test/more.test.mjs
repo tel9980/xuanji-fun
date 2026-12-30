@@ -188,6 +188,27 @@ for (const [label, run] of shouldThrow) {
 }
 
 // ── 结果 ─────────────────────────────────────────────────────────
+console.log('== 五格笔画（可选维度） ==');
+{
+    const { computeWuge } = await import('../engine/wuge.js');
+    const single = computeWuge('林', '清');
+    check(single.ok, '单姓单名可算');
+    check(single.ok && single.grid.天格 === 9 && single.grid.人格 === 19 && single.grid.地格 === 12, '单姓单名：天格=姓+1、人格=姓+名、地格=名+1');
+    check(single.ok && single.grid.外格 === 2 && single.grid.总格 === 19, '单姓单名：外格恒为 2、总格=姓+名');
+    check(single.ok && single.sancai.天 === '水' && single.sancai.地 === '木', '三才按个位数取五行');
+
+    const two = computeWuge('欧阳', '修');
+    check(two.ok && two.grid.天格 === 14 && two.grid.人格 === 15 && two.grid.地格 === 10, '复姓单名：天格=姓两字之和、人格=姓末字+名');
+    const twoTwo = computeWuge('欧阳', '修文');
+    check(twoTwo.ok && twoTwo.grid.地格 === 13 && twoTwo.grid.外格 === 12 && twoTwo.grid.总格 === 27, '复姓双名：地格=名两字之和、外格=姓首字+名末字');
+
+    const miss = computeWuge('王', '五');
+    check(miss.ok === false && /未收录/.test(miss.reason || ''), '笔画表缺字如实标「未收录」');
+    const bad = computeWuge('', '清');
+    check(bad.ok === false, '缺姓返回不可算，不抛错');
+}
+
+// ── 结果 ─────────────────────────────────────────────────────────
 console.log(`more: ${total - failed}/${total} passed`);
 if (failed > 0) {
     console.log('失败项：');

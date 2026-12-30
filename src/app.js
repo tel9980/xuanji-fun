@@ -2,6 +2,7 @@ import { computeBazi } from '../engine/bazi.js';
 import { computeAlmanac } from '../engine/almanac.js';
 import { computeZeri, TASKS } from '../engine/zeri.js';
 import { assessName, generateNames, CHAR_WUXING, CANDIDATE_CHARS } from '../engine/name.js';
+import { computeWuge } from '../engine/wuge.js';
 import { CITIES } from '../engine/true-solar-time.js';
 import { citeFor } from '../engine/citations.js';
 
@@ -94,7 +95,10 @@ const handlers = {
         if (args.withBirth && args.year && args.month && args.day) {
             input.birth = sharedBirth(args);
         }
-        return ok({ result: assessName(input) });
+        const result = assessName(input);
+        // 五格是可选维度：缺笔画只标「未收录」，不影响五行评估
+        result.wuge = computeWuge(input.surname, input.givenName);
+        return ok({ result });
     },
     nameGenerate(args) {
         const input = {

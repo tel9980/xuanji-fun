@@ -207,7 +207,7 @@ function renderName(r) {
             '这些只是按五行搭配筛出来的，读音顺不顺口、寓意喜不喜欢，还要你自己把关。');
         if (r.favor) s += details('喜用依据', `<div>${pills(r.favor.favorable || [], 'good')} ${esc(r.favor.rule || '')}</div><p class="note">${esc(r.favor.note || '')}</p>`);
         const notes = [...(r.meta?.notes || []), ...(r.notes || [])];
-        notes.push('本版只做五行搭配；五格笔画与诗文出处尚未并入（缺字库数据，不做估算）。');
+        notes.push('本版只做五行搭配；诗文出处与音韵声调尚未并入（缺数据，不做估算）；五格笔画见下（数理口径，单独列）。');
         if (notes.length) s += details('口径说明', `<ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
         return s;
     }
@@ -218,7 +218,17 @@ function renderName(r) {
     ], '名字好不好，读音、寓意、喜不喜欢比五行更重要，这里只是传统口径的参考。');
     if (r.favor) s += details('喜用依据', `<div>${pills(r.favor.favorable || [], 'good')} ${esc(r.favor.rule || '')}</div><p class="note">${esc(r.favor.note || '')}</p>`);
     if (r.sources?.length) s += details('口径出处', `<ul>${r.sources.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`);
-    s += details('口径说明', '<ul><li>本版只按五行与字库口径评估；五格笔画与诗文出处尚未并入（缺字库数据，不做估算）。</li></ul>');
+    s += details('口径说明', '<ul><li>本版只按五行与字库口径评估；诗文出处与音韵声调尚未并入（缺数据，不做估算）；五格笔画见下（数理口径，单独列，不参与评分）。</li></ul>');
+    if (r.wuge && r.wuge.ok) {
+        const g = r.wuge.grid;
+        const sc = r.wuge.sancai;
+        s += details('五格笔画（数理口径，可选）', `<div class="kv">${Object.entries(g).map(([k, v]) => kv(k, `${v} 画`)).join('')}</div>
+            <p><b>三才五行：</b>天格 ${esc(sc.天)} · 人格 ${esc(sc.人)} · 地格 ${esc(sc.地)}</p>
+            <p class="note">逐字笔画：${esc(r.wuge.strokes.map((x) => `${x.char} ${x.strokes} 画`).join('、'))}</p>
+            <ul>${r.wuge.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
+    } else if (r.wuge) {
+        s += details('五格笔画（数理口径，可选）', `<p class="note">${esc(r.wuge.reason || '无法计算五格')}</p>`);
+    }
     return s;
 }
 
