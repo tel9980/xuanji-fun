@@ -4,7 +4,10 @@ import { computeZeri, TASKS } from '../engine/zeri.js';
 import { assessName, generateNames, CHAR_WUXING, CANDIDATE_CHARS } from '../engine/name.js';
 import { CITIES } from '../engine/true-solar-time.js';
 import { citeFor } from '../engine/citations.js';
-import { moreHandlers } from './more.js';
+
+// 12 个「更多」模块的引擎不打进首屏包，用户打开「更多」页时才加载（见 ensureMore）。
+const MORE_KEYS = ['liuyao', 'meihua', 'qimen', 'daliuren', 'tarot', 'chenggu', 'xiaoliuren', 'fengshui', 'match', 'mbti', 'trend', 'numerology',
+    'xuankong', 'verify', 'caliber', 'trace'];
 
 const DISCLAIMER = '本页全部干支、星曜、宜忌、评分均由浏览器本地确定性引擎计算，不联网、不调用 AI 模型；内容源自传统命理与民俗口径，仅供娱乐参考。';
 
@@ -55,6 +58,20 @@ function ensureZiwei() {
     return ziweiPromise;
 }
 
+let morePromise = null;
+function ensureMore() {
+    if (window.XuanjiMoreHandlers) return Promise.resolve(window.XuanjiMoreHandlers);
+    if (!morePromise) {
+        const url = (window.__XJ_ASSETS__ || {}).more;
+        if (!url) throw new Error('缺少更多模块引擎地址（构建产物异常）');
+        morePromise = loadScript(url).then(() => {
+            if (!window.XuanjiMoreHandlers) throw new Error('更多模块引擎加载失败');
+            return window.XuanjiMoreHandlers;
+        }).catch((e) => { morePromise = null; throw e; });
+    }
+    return morePromise;
+}
+
 const handlers = {
     bazi(args) {
         const input = sharedBirth(args);
@@ -95,13 +112,18 @@ const handlers = {
             cities: Object.keys(CITIES),
             charWuxingCount: Object.keys(CHAR_WUXING).length,
             candidateCharCount: CANDIDATE_CHARS.length,
-            more: Object.keys(moreHandlers),
+            more: MORE_KEYS,
         });
     },
     citations(args) {
         return ok({ result: { topic: args.topic || '', items: citeFor(args.topic) } });
     },
-    ...Object.fromEntries(Object.entries(moreHandlers).map(([k, fn]) => [k, (args) => ok({ result: fn(args) })])),
+    ...Object.fromEntries(MORE_KEYS.map((k) => [k, async (args) => {
+        const mod = await ensureMore();
+        const fn = mod[k];
+        if (!fn) return fail(new Error(`未知操作：${k}`));
+        return ok({ result: fn(args) });
+    }])),
 };
 
 window.Xuanji = {
@@ -117,5 +139,6 @@ window.Xuanji = {
         }
     },
     ensureZiwei,
+    ensureMore,
     DISCLAIMER,
 };

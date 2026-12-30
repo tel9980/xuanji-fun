@@ -4,6 +4,16 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const today = () => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 const ZHI = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+
+/** 给容器里的城市下拉填选项（城市表来自引擎 meta，避免前端再抄一份）。 */
+function fillCitySelects(root = document) {
+    const cities = window.__XJ_CITIES || [];
+    $$('.city-select', root).forEach((sel) => {
+        if (sel.dataset.filled === '1') return;
+        cities.forEach((c) => { const o = document.createElement('option'); o.value = c; o.textContent = c; sel.append(o); });
+        sel.dataset.filled = '1';
+    });
+}
 const SEX = ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '猴', '鸡', '狗', '猪'];
 
 function kv(k, v) { return `<div class="kv"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`; }
@@ -303,6 +313,7 @@ function setTab(key, focus = false) {
     if (focus) target.focus();
     try { history.replaceState(null, '', `${location.pathname}${location.search}#${currentTab}`); } catch { /* 忽略 */ }
     if (currentTab === 'ziwei' && window.Xuanji.ensureZiwei) window.Xuanji.ensureZiwei().catch(() => {});
+    if (currentTab === 'more' && window.Xuanji.ensureMore) window.Xuanji.ensureMore().catch(() => {});
 }
 
 // ---------- 更多模块 ----------
@@ -318,6 +329,7 @@ function initMore() {
         form.innerHTML = `${mod.hint ? `<p class="note">${esc(mod.hint)}</p>` : ''}${mod.form}
             <div class="row"><button type="submit">算一下</button></div>`;
         form.dataset.form = mod.key;
+        fillCitySelects(form);
         restoreForm(form);
         box.innerHTML = '';
     };
@@ -347,6 +359,7 @@ async function init() {
     const metaRes = window.Xuanji.run('meta');
     if (!metaRes || !metaRes.ok) throw new Error((metaRes && metaRes.error) || '引擎初始化失败');
     const meta = metaRes.result || metaRes;
+    window.__XJ_CITIES = meta.cities || [];
     $('#meta-line').textContent = `本地字库 ${meta.charWuxingCount} 字 · 候选字 ${meta.candidateCharCount} 字 · 支持 ${meta.tasks.length} 类择日事项 · 离线可用`;
 
     $$('select[name=hour]').forEach((sel) => {
@@ -356,9 +369,7 @@ async function init() {
             sel.append(o);
         }
     });
-    $$('#city-select, .city-select').forEach((sel) => {
-        meta.cities.forEach((c) => { const o = document.createElement('option'); o.value = c; o.textContent = c; sel.append(o); });
-    });
+    fillCitySelects(document);
     meta.tasks.forEach((t) => { const o = document.createElement('option'); o.value = t; o.textContent = t; $('#zeri-task').append(o); });
     SEX.forEach((s) => { const o = document.createElement('option'); o.value = s; o.textContent = s; $('select[name=shengXiao]').append(o); });
 

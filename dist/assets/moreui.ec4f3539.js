@@ -13,6 +13,10 @@
     }).join('');
     var HOUR_SELECT = '<option value="">（不指定）</option>' + HOUR_OPTIONS;
 
+    // 罗盘 24 山（与 engine/fengshui.js 的 MOUNTAINS_24 同序：壬子癸丑艮寅甲卯乙辰巽巳丙午丁未坤申庚酉辛戌乾亥）。
+    var MOUNTAIN_OPTIONS = '壬子癸丑艮寅甲卯乙辰巽巳丙午丁未坤申庚酉辛戌乾亥'.split('')
+        .map(function (m) { return '<option value="' + m + '">' + m + '山</option>'; }).join('');
+
     // MBTI 24 题（与 engine/mbti.js QUESTIONS 同序同文；A 选项=0、B 选项=1）。
     var MBTI_QUESTIONS = [
         ['聚会散场后，你通常觉得：', '充了电、更精神', '有点累、想独处静静'],
@@ -738,6 +742,217 @@
                 detail += '<h3>出生日期</h3>' + table(['项目', '值'], [['公历', meta.birth]]);
                 if (r.sources && r.sources.length) detail += '<p>' + esc(r.sources.join('；')) + '</p>';
                 return body + U.details('三个数与算式', detail);
+            },
+        },
+
+        // 13. 玄空飞星
+        {
+            key: 'xuankong',
+            label: '玄空飞星',
+            hint: '按坐向排九运山向盘（运盘 / 山盘 / 向盘），看宅命格局',
+            form:
+                '<div class="row">' +
+                    '<label>年份（可留空＝今年） <input type="number" name="year" placeholder="如 2026"></label>' +
+                    '<label>坐山（罗盘 24 山） <select name="sitting">' + MOUNTAIN_OPTIONS + '</select></label>' +
+                    '<label>向山（留空＝自动取对宫） <select name="facing"><option value="">自动</option>' + MOUNTAIN_OPTIONS + '</select></label>' +
+                '</div>' +
+                '<div class="row">' +
+                    '<label>出生日期（可留空，填了才做命宅配） <input type="date" name="birthDate"></label>' +
+                    '<label>性别 <select name="gender"><option value="male">男</option><option value="female">女</option></select></label>' +
+                '</div>',
+            collect: function (form) {
+                return {
+                    year: val(form, 'year'),
+                    sitting: val(form, 'sitting'),
+                    facing: val(form, 'facing'),
+                    birthDate: val(form, 'birthDate'),
+                    gender: val(form, 'gender'),
+                };
+            },
+            render: function (r) {
+                var U = ui();
+                var meta = r.meta || {};
+                var pattern = r.pattern || {};
+                var lines = [];
+                lines.push('坐 <b>' + esc(meta.sitting) + '</b>，向 <b>' + esc(meta.facing) + '</b>（' + esc(meta.periodName) + '）');
+                lines.push('格局：<b>' + esc(pattern.key || '—') + '</b>——' + esc(pattern.text || ''));
+                if (meta.note) lines.push(esc(meta.note));
+                var body = U.leadCard('玄空飞星 · ' + esc(meta.year) + ' 年',
+                    esc(pattern.key || '山向盘'), lines, r.disclaimer || '玄空飞星属民俗参考。');
+
+                var detail = '<h3>九宫山向盘</h3>' + table(
+                    ['宫', '方位', '运星', '山星', '向星'],
+                    (r.chart || []).map(function (p) { return [p.palace, p.direction, p.yun, p.shan, p.xiang]; }));
+                detail += '<h3>三盘</h3>' + table(['盘', '中', '乾', '兑', '艮', '离', '坎', '坤', '震', '巽'],
+                    [['运盘', r.yunPan], ['山盘', r.shanPan], ['向盘', r.xiangPan]].map(function (row) {
+                        var p = row[1] || {};
+                        return [row[0], p['中'], p['乾'], p['兑'], p['艮'], p['离'], p['坎'], p['坤'], p['震'], p['巽']];
+                    }));
+
+                if (r.advise) {
+                    var a = r.advise;
+                    var layout = a.layout || {};
+                    detail += '<h3>八宅方位建议（同坐向）</h3>' + table(['项目', '建议'], [
+                        ['门', layout.door], ['灶', layout.stove], ['床', layout.bed], ['厕', layout.toilet],
+                    ]);
+                    if (a.mingMatch) {
+                        detail += '<h3>命宅配</h3>' + table(['项目', '值'], [
+                            ['命卦', a.mingMatch.mingGua.gua + '（' + a.mingMatch.mingGua.group + '）'],
+                            ['宅卦', a.mingMatch.houseGua.gua + '（' + a.mingMatch.houseGua.group + '）'],
+                            ['是否相配', a.mingMatch.sameGroup ? '相配' : '不配'],
+                            ['说明', a.mingMatch.text],
+                        ]);
+                    } else if (a.meta && a.meta.birthNote) {
+                        detail += '<p>' + esc(a.meta.birthNote) + '</p>';
+                    }
+                }
+                if (r.sources && r.sources.length) detail += '<p>' + esc(r.sources.join('；')) + '</p>';
+                return body + U.details('九宫盘、八宅建议与命宅配', detail);
+            },
+        },
+
+        // 14. 交叉校验
+        {
+            key: 'verify',
+            label: '交叉校验',
+            hint: '把引擎里的干支、旬空、藏干等锚点用独立原语重算一遍，看是否全部对得上',
+            noInput: true,
+            form: '<p class="note">这个模块不需要输入：点「算一下」就跑一遍全部锚点。</p>',
+            collect: function () {
+                return {};
+            },
+            render: function (r) {
+                var U = ui();
+                var s = r.summary || {};
+                var results = r.results || [];
+                var failed = results.filter(function (x) { return !x.pass; });
+                var lines = [];
+                lines.push('共 <b>' + esc(s.total) + '</b> 个锚点，通过 <b>' + esc(s.pass) + '</b> 个' +
+                    (s.fail ? '，<b>失败 ' + esc(s.fail) + ' 个</b>' : '，全部通过'));
+                if (failed.length) {
+                    lines.push('失败项：' + failed.map(function (x) { return esc(x.group + '·' + x.name); }).join('、'));
+                } else {
+                    lines.push('干支、旬空、藏干、长生、六爻宫位、梅花、塔罗、MBTI、引文等锚点与独立重算一致。');
+                }
+                var body = U.leadCard('交叉校验', s.allPass ? '全部通过' : '有失败项', lines,
+                    '锚点预期值由独立原语重算，不抄实现常量；仅供自检，不构成预测。');
+
+                var groups = {};
+                results.forEach(function (x) {
+                    groups[x.group] = groups[x.group] || { pass: 0, total: 0 };
+                    groups[x.group].total += 1;
+                    if (x.pass) groups[x.group].pass += 1;
+                });
+                var detail = '<h3>按组统计</h3>' + table(['分组', '通过 / 总数'],
+                    Object.keys(groups).map(function (g) { return [g, groups[g].pass + ' / ' + groups[g].total]; }));
+                detail += '<h3>逐项明细</h3>' + table(['分组', '锚点', '结果', '细节'],
+                    results.map(function (x) { return [x.group, x.name, x.pass ? '通过' : '失败', x.detail || '']; }));
+                return body + U.details('分组统计与逐项锚点', detail);
+            },
+        },
+
+        // 15. 口径对照
+        {
+            key: 'caliber',
+            label: '口径对照',
+            hint: '同一生辰按「钟表时」和「真太阳时」各排一次八字，看四柱到底差在哪',
+            form:
+                '<div class="row">' +
+                    '<label>出生日期（公历） <input type="date" name="date"></label>' +
+                    '<label>出生时辰 <select name="hour">' + HOUR_SELECT + '</select></label>' +
+                    '<label>分钟 <input type="number" name="minute" min="0" max="59" placeholder="0"></label>' +
+                '</div>' +
+                '<div class="row">' +
+                    '<label>性别 <select name="gender"><option value="male">男</option><option value="female">女</option></select></label>' +
+                    '<label>出生地 <select name="city" class="city-select"></select></label>' +
+                '</div>',
+            collect: function (form) {
+                return {
+                    date: val(form, 'date'),
+                    hour: val(form, 'hour'),
+                    minute: val(form, 'minute'),
+                    gender: val(form, 'gender'),
+                    city: val(form, 'city'),
+                };
+            },
+            render: function (r) {
+                var U = ui();
+                var diff = r.diff || [];
+                var changed = diff.filter(function (d) { return d.changed; });
+                var ts = r.trueSolar || {};
+                var lines = [];
+                lines.push('钟面时 ' + esc((r.clock || {}).hour) + ':' + esc(String((r.clock || {}).minute || 0).padStart(2, '0')) +
+                    ' → 真太阳时 ' + esc(ts.hour) + ':' + esc(String(ts.minute || 0).padStart(2, '0')) + '（' + esc(r.city) + '）');
+                lines.push(changed.length
+                    ? '有 <b>' + changed.length + '</b> 个字段变了：' + changed.map(function (d) { return esc(d.field + '：' + d.a + ' → ' + d.b); }).join('；')
+                    : '两套口径下四柱完全一样——这个时刻不受真太阳时影响');
+                if (ts.notes && ts.notes.length) lines.push(esc(ts.notes.join('；')));
+                var body = U.leadCard('口径对照 · 钟表时 vs 真太阳时',
+                    changed.length ? '四柱有差异' : '四柱一致', lines,
+                    '干支时辰传统上以真太阳时为准；本页如实并列两种口径，不替用户选定哪套。');
+
+                var detail = '<h3>逐字段比对</h3>' + table(['字段', '钟表时', '真太阳时', '是否变化'],
+                    diff.map(function (d) { return [d.field, d.a, d.b, d.changed ? '变了' : '一致']; }));
+                detail += '<h3>时间口径</h3>' + table(['项目', '值'], [
+                    ['钟面时', (r.clock || {}).date + ' ' + (r.clock || {}).hour + ':' + (r.clock || {}).minute],
+                    ['真太阳时', ts.solar + ' ' + ts.hour + ':' + ts.minute],
+                    ['校正说明', (ts.notes || []).join('；')],
+                    ['是否同一个影子盘 ID', r.sameShadow === null ? '无法比对' : (r.sameShadow ? '是（同盘）' : '否（不同盘）')],
+                ]);
+                return body + U.details('逐字段比对与时间口径', detail);
+            },
+        },
+
+        // 16. 推演轨迹
+        {
+            key: 'trace',
+            label: '推演轨迹',
+            hint: '把八字从出生时间到四柱、五行、起运、大运的每一步显式列出来，看得见依据',
+            form:
+                '<div class="row">' +
+                    '<label>出生日期（公历） <input type="date" name="date"></label>' +
+                    '<label>出生时辰 <select name="hour">' + HOUR_SELECT + '</select></label>' +
+                    '<label>分钟 <input type="number" name="minute" min="0" max="59" placeholder="0"></label>' +
+                '</div>' +
+                '<div class="row">' +
+                    '<label>性别 <select name="gender"><option value="male">男</option><option value="female">女</option></select></label>' +
+                    '<label>出生地（可选，填了才做真太阳时校正） <select name="city" class="city-select"><option value="">（不指定）</option></select></label>' +
+                '</div>',
+            collect: function (form) {
+                return {
+                    date: val(form, 'date'),
+                    hour: val(form, 'hour'),
+                    minute: val(form, 'minute'),
+                    gender: val(form, 'gender'),
+                    city: val(form, 'city'),
+                };
+            },
+            render: function (r) {
+                var U = ui();
+                var steps = (r.trace || {}).steps || [];
+                var res = r.result || {};
+                var p = res.pillars || {};
+                var lines = [];
+                lines.push('四柱：' + ['year', 'month', 'day', 'hour'].map(function (k) {
+                    return p[k] ? esc(p[k].ganZhi) : '—';
+                }).join(' / '));
+                lines.push('共 <b>' + steps.length + '</b> 步推导，每步都写了用的规则和输入');
+                if (res.qiYun && res.qiYun.text) lines.push(esc(res.qiYun.text));
+                var body = U.leadCard('推演轨迹 · 八字',
+                    (p.year ? esc(p.year.ganZhi) : '—') + ' 年 · 日主 ' + esc((res.dayMaster || {}).gan || '—'),
+                    lines, '轨迹只记录引擎实际做的推导，不含任何主观判断。');
+
+                function fmt(v) {
+                    if (v === null || v === undefined) return '—';
+                    if (Array.isArray(v)) return v.map(fmt).join('；') || '—';
+                    if (typeof v === 'object') {
+                        return Object.keys(v).map(function (k) { return k + '：' + fmt(v[k]); }).join('；');
+                    }
+                    return String(v);
+                }
+                var detail = '<h3>每一步</h3>' + table(['步骤', '规则', '输入', '结果', '出处'],
+                    steps.map(function (s) { return [s.field, s.rule, fmt(s.inputs), fmt(s.result), s.source || '']; }));
+                return body + U.details('六步推导明细', detail);
             },
         },
     ];

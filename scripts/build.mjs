@@ -40,9 +40,16 @@ function copyAsset(file, base, ext) {
 
 const engine = await bundle('src/app.js', 'engine');
 const ziwei = await bundle('src/ziwei.js', 'engine-ziwei');
-const more = copyAsset('more.js', 'more', 'js');
+const more = await bundle('src/more-bundle.js', 'more');
+const moreUi = copyAsset('more.js', 'moreui', 'js');
 const ui = copyAsset('ui.js', 'ui', 'js');
 const css = copyAsset('style.css', 'style', 'css');
+
+// 运行期配置（替代内联 script，这样 CSP 可以只允许 'self'）
+const configBuf = Buffer.from(`window.__XJ_ASSETS__ = ${JSON.stringify({ ziwei: `assets/${ziwei.name}`, more: `assets/${more.name}` })};\n`);
+const config = { name: `config.${sha(configBuf)}.js` };
+fs.writeFileSync(path.join(assets, config.name), configBuf);
+console.log(`  dist/assets/${config.name}  ${(configBuf.length / 1024).toFixed(1)}kb`);
 
 // 图标（SVG，放进 assets/ 并带 hash）
 const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1b1a24"/><text x="32" y="45" font-size="38" text-anchor="middle" fill="#d8b26a" font-family="serif">玄</text></svg>`;
@@ -51,13 +58,14 @@ const iconName = `icon.${sha(iconBuf)}.svg`;
 fs.writeFileSync(path.join(assets, iconName), iconBuf);
 console.log(`  dist/assets/${iconName}  ${(iconBuf.length / 1024).toFixed(1)}kb`);
 
-const version = sha(Buffer.concat([engine.name, ziwei.name, more.name, ui.name, css.name, iconName].map((s) => Buffer.from(s))));
+const version = sha(Buffer.concat([engine.name, ziwei.name, more.name, moreUi.name, ui.name, css.name, iconName, config.name].map((s) => Buffer.from(s))));
 
 const html = fs.readFileSync(path.join(root, 'web', 'index.html'), 'utf8')
     .replace('{{CSS}}', `assets/${css.name}`)
     .replace('{{ZIWEI}}', `assets/${ziwei.name}`)
     .replace('{{ENGINE}}', `assets/${engine.name}`)
-    .replace('{{MORE}}', `assets/${more.name}`)
+    .replace('{{CONFIG}}', `assets/${config.name}`)
+    .replace('{{MOREUI}}', `assets/${moreUi.name}`)
     .replace('{{UI}}', `assets/${ui.name}`)
     .replaceAll('/assets/icon.svg', `/assets/${iconName}`);
 fs.writeFileSync(path.join(dist, 'index.html'), html);
@@ -77,7 +85,7 @@ const manifest = {
 fs.writeFileSync(path.join(dist, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2));
 
 // Service Worker：预缓存首屏与全部带 hash 的资源，离线可开
-const precache = ['/', '/index.html', '/manifest.webmanifest', `/assets/${iconName}`, `/assets/${engine.name}`, `/assets/${more.name}`, `/assets/${ui.name}`, `/assets/${css.name}`, `/assets/${ziwei.name}`];
+const precache = ['/', '/index.html', '/manifest.webmanifest', `/assets/${iconName}`, `/assets/${config.name}`, `/assets/${engine.name}`, `/assets/${more.name}`, `/assets/${moreUi.name}`, `/assets/${ui.name}`, `/assets/${css.name}`, `/assets/${ziwei.name}`];
 const sw = `// 由 scripts/build.mjs 生成，请勿手改
 const VERSION = '${version}';
 const CACHE = 'xuanji-' + VERSION;
@@ -122,6 +130,23 @@ fs.writeFileSync(path.join(dist, '_headers'), `# Cloudflare Pages 缓存策略
   Cache-Control: public, max-age=0, must-revalidate
 /manifest.webmanifest
   Cache-Control: public, max-age=0, must-revalidate
+`);
+
+// 安全头：页面只加载同源资源（CSP 同时挡住平台注入的第三方脚本）
+const securityHeaders = `/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=()
+`;
+fs.appendFileSync(path.join(dist, '_headers'), securityHeaders);
+
+// SEO 基础文件
+fs.writeFileSync(path.join(dist, 'robots.txt'), 'User-agent: *\nAllow: /\n\nSitemap: https://xj.1211.cc.cd/sitemap.xml\n');
+fs.writeFileSync(path.join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://xj.1211.cc.cd/</loc><changefreq>monthly</changefreq><priority>1.0</priority></url>
+</urlset>
 `);
 
 console.log(`\nbuild ok · version ${version}`);

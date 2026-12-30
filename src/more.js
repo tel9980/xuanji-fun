@@ -14,6 +14,13 @@ import { computeMatch } from '../engine/match.js';
 import { computeMbti } from '../engine/mbti.js';
 import { computeTrend } from '../engine/trend.js';
 import { computeNumerology } from '../engine/numerology.js';
+import { computeXuanKong, computeFengshuiAdvise } from '../engine/fengshui.js';
+import { computeBazi } from '../engine/bazi.js';
+import { resolveBirthTime } from '../engine/birth-time.js';
+import { runVerification, summarize } from '../engine/verify.js';
+import { caliberReport } from '../engine/caliber.js';
+import { withTrace } from '../engine/trace.js';
+import { shadowId } from '../engine/shadow-id.js';
 
 /** 统一把表单值转成去空白的字符串（null/undefined → ''）。 */
 function str(v) {
@@ -260,6 +267,122 @@ export const moreHandlers = {
     numerology(args) {
         const d = parseDate(args.date, '出生日期');
         return computeNumerology(d);
+    },
+
+    // ── 玄空飞星：九运山向盘（运盘 / 山盘 / 向盘 + 格局判定） ──
+    xuankong(args) {
+        const year = num(args.year, '年份') ?? new Date().getFullYear();
+        if (!Number.isInteger(year) || year < 1900 || year > 2200) throw new Error('年份需为 1900–2200 的整数');
+        const sitting = str(args.sitting);
+        if (!sitting) throw new Error('请选择坐山（24 山之一，如「子」＝坐北朝南）');
+        const facing = str(args.facing) || undefined;
+        const xk = computeXuanKong({ year, sitting, ...(facing ? { facing } : {}) });
+
+        // 可选：给了生辰就顺带做「命宅配」（八宅命卦 vs 宅卦）
+        let advise = null;
+        const birthDate = str(args.birthDate);
+        if (birthDate) {
+            const b = parseDate(birthDate, '出生日期');
+            advise = computeFengshuiAdvise({
+                sitting,
+                ...(facing ? { facing } : {}),
+                year: b.year, month: b.month, day: b.day,
+                gender: genderOf(args.gender),
+            });
+        }
+        return { ...xk, advise };
+    },
+
+    // ── 交叉校验：引擎自带锚点的独立重算结果（自检，无输入） ──
+    verify() {
+        const results = runVerification();
+        return { summary: summarize(results), results };
+    },
+
+    // ── 口径对照：同一生辰，「钟表时」与「真太阳时」两套口径的四柱差异 ──
+    caliber(args) {
+        const d = parseDate(args.date, '出生日期');
+        const hour = hourOf(args, 'hour', '出生时辰');
+        if (hour === undefined) throw new Error('请选择出生时辰（0–23 时）');
+        const minute = num(args.minute, '分钟') ?? 0;
+        const gender = genderOf(args.gender);
+        const city = str(args.city);
+        if (!city) throw new Error('请选择出生地城市（真太阳时校正需要经度）');
+
+        const base = { ...d, hour, minute, gender, calendar: 'solar', isLeapMonth: false, applyDST: true };
+        const variant = { ...base, city };
+        // 引擎本身按传入的钟面时间排盘，真太阳时要靠统一时间管线先算出来再喂进去。
+        const compute = (p) => {
+            const rt = resolveBirthTime(p);
+            const input = {
+                year: rt.solar.year, month: rt.solar.month, day: rt.solar.day,
+                ...(rt.timeKnown ? { hour: rt.hour, minute: rt.minute } : {}),
+                gender: p.gender, calendar: 'solar', isLeapMonth: false,
+            };
+            return computeBazi(input, { dayunCount: 8, ziShi: 1 });
+        };
+        const fields = ['pillars.year.ganZhi', 'pillars.month.ganZhi', 'pillars.day.ganZhi', 'pillars.hour.ganZhi', 'dayMaster.gan', 'wuxing.summary'];
+        const rep = caliberReport(compute, base, variant, fields, shadowId);
+        const rt = resolveBirthTime(variant);
+        return {
+            ...rep,
+            city,
+            trueSolar: {
+                solar: `${rt.solar.year}-${String(rt.solar.month).padStart(2, '0')}-${String(rt.solar.day).padStart(2, '0')}`,
+                hour: rt.hour, minute: rt.minute, notes: rt.notes,
+            },
+            clock: { date: `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`, hour, minute },
+        };
+    },
+
+    // ── 推演轨迹：把八字从出生时间到四柱/五行/起运/大运的每一步显式记下来 ──
+    trace(args) {
+        const d = parseDate(args.date, '出生日期');
+        const hour = hourOf(args, 'hour', '出生时辰');
+        if (hour === undefined) throw new Error('请选择出生时辰（0–23 时）');
+        const minute = num(args.minute, '分钟') ?? 0;
+        const gender = genderOf(args.gender);
+        const city = str(args.city);
+        const raw = {
+            ...d, hour, minute, gender, calendar: 'solar', isLeapMonth: false, applyDST: true,
+            ...(city ? { city } : {}),
+        };
+        const { value, trace } = withTrace('bazi', (t) => {
+            const rt = resolveBirthTime(raw);
+            t.step('出生时间归一',
+                '公历/农历归一 → 夏令时校正 → 真太阳时校正（给了城市才做）',
+                { 钟面: `${d.year}-${String(d.month).padStart(2, '0')}-${String(d.day).padStart(2, '0')} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`, 城市: city || '（未给）' },
+                { 公历: `${rt.solar.year}-${String(rt.solar.month).padStart(2, '0')}-${String(rt.solar.day).padStart(2, '0')}`, 时辰: rt.hour === null ? '未知' : `${String(rt.hour).padStart(2, '0')}:${String(rt.minute).padStart(2, '0')}`, 口径说明: rt.notes });
+
+            const res = computeBazi({
+                year: rt.solar.year, month: rt.solar.month, day: rt.solar.day,
+                ...(rt.timeKnown ? { hour: rt.hour, minute: rt.minute } : {}),
+                gender, calendar: 'solar', isLeapMonth: false,
+            }, { dayunCount: 8, ziShi: 1 });
+
+            t.step('四柱排定',
+                '年柱以立春为界、月柱以节气为界、日柱按干支纪日（23:00 后按次日）、时柱按五鼠遁',
+                { 日主: res.dayMaster.gan, 时辰: res.meta.timeZhi || '未知' },
+                { 年柱: res.pillars.year.ganZhi, 月柱: res.pillars.month.ganZhi, 日柱: res.pillars.day.ganZhi, 时柱: res.pillars.hour ? res.pillars.hour.ganZhi : '（时辰未知，不排）' });
+
+            t.step('五行计数', '天干五行 + 地支本气五行（藏干不计入主计数）', { 四柱: Object.keys(res.pillars).map((k) => res.pillars[k].ganZhi) }, res.wuxing.counts);
+
+            t.step('旺衰与格局', '月令得时、通根得地、干支帮扶综合判定', { 日主: res.dayMaster.gan + res.dayMaster.wuxing, 月令: res.pillars.month.zhi }, { 旺衰: res.strength && res.strength.level, 格局: res.geju && res.geju.name });
+
+            t.step('起运', '阳男阴女顺行、阴男阳女逆行；出生到最近节气的天数 3 天折 1 年', { 年干阴阳: res.pillars.year.yinYang, 性别: gender === 'male' ? '男' : '女' }, res.qiYun);
+
+            t.step('大运', '由月柱按顺逆排出，每步 10 年', { 月柱: res.pillars.month.ganZhi }, res.daYun.map((x) => `${x.ganZhi}（${x.startAge} 岁起，${x.startYear}–${x.endYear}）`));
+
+            return res;
+        });
+        return {
+            trace,
+            result: {
+                meta: value.meta, pillars: value.pillars, dayMaster: value.dayMaster,
+                wuxing: value.wuxing, strength: value.strength, geju: value.geju,
+                qiYun: value.qiYun, daYun: value.daYun, disclaimer: value.disclaimer,
+            },
+        };
     },
 };
 

@@ -10,7 +10,8 @@ import { moreHandlers } from '../src/more.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, '..');
 
-const KEYS = ['liuyao', 'meihua', 'qimen', 'daliuren', 'tarot', 'chenggu', 'xiaoliuren', 'fengshui', 'match', 'mbti', 'trend', 'numerology'];
+const KEYS = ['liuyao', 'meihua', 'qimen', 'daliuren', 'tarot', 'chenggu', 'xiaoliuren', 'fengshui', 'match', 'mbti', 'trend', 'numerology',
+    'xuankong', 'verify', 'caliber', 'trace'];
 
 // ── 最小合法参数（直接给 handler） ──
 const mbtiAnswers = Array.from({ length: 24 }, (_, i) => (i % 2 === 0 ? '0' : '1'));
@@ -27,6 +28,10 @@ const handlerArgs = {
     mbti: { answers: mbtiAnswers },
     trend: { date: '1990-08-16', gender: 'male', toAge: '30' },
     numerology: { date: '1990-08-16' },
+    xuankong: { year: '2026', sitting: '子', facing: '', birthDate: '', gender: 'male' },
+    verify: {},
+    caliber: { date: '1990-08-16', hour: '10', minute: '30', gender: 'male', city: '成都' },
+    trace: { date: '1990-08-16', hour: '10', minute: '30', gender: 'male', city: '成都' },
 };
 
 // ── 模拟表单控件值（经 collect 再交给 handler） ──
@@ -45,6 +50,10 @@ const formValues = {
     mbti: mbtiForm,
     trend: { date: '1990-08-16', hour: '', gender: 'male', toAge: '30' },
     numerology: { date: '1990-08-16' },
+    xuankong: { year: '2026', sitting: '子', facing: '', birthDate: '', gender: 'male' },
+    verify: {},
+    caliber: { date: '1990-08-16', hour: '10', minute: '30', gender: 'male', city: '成都' },
+    trace: { date: '1990-08-16', hour: '10', minute: '30', gender: 'male', city: '成都' },
 };
 
 let total = 0;
@@ -115,7 +124,7 @@ const entries = windowShim.XuanjiMore;
 check(Array.isArray(entries), 'web/more.js 定义了 window.XuanjiMore 数组');
 if (Array.isArray(entries)) {
     const keys = entries.map((e) => e && e.key);
-    check(keys.length === 12, `XuanjiMore 有 12 条（实际 ${keys.length}）`);
+    check(keys.length === 16, `XuanjiMore 有 16 条（实际 ${keys.length}）`);
     check(JSON.stringify(keys.slice().sort()) === JSON.stringify(KEYS.slice().sort()),
         'XuanjiMore 的 key 与 moreHandlers 完全一致（实际：' + keys.join(',') + '）');
 
@@ -126,7 +135,7 @@ if (Array.isArray(entries)) {
         if (!entry) continue;
         check(typeof entry.label === 'string' && entry.label.length > 0, `${key}: label 非空`);
         check(typeof entry.form === 'string' && entry.form.trim().length > 0, `${key}: form 非空`);
-        check(/name="/.test(entry.form || ''), `${key}: form 里的控件带 name`);
+        check(/name="/.test(entry.form || '') || entry.noInput === true, `${key}: form 里的控件带 name`);
         check(typeof entry.render === 'function', `${key}: render 是函数`);
         check(typeof entry.collect === 'function', `${key}: collect 是函数`);
 

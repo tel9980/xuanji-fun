@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://xj.1211.cc.cd/sitemap.xml

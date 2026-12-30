@@ -11,12 +11,11 @@ const html = read('dist/index.html');
 const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'https://example.test/' });
 const w = dom.window;
 
-// 内联脚本（window.__XJ_ASSETS__）
-for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) w.eval(m[1]);
 // 外链脚本（engine / more / ui，按 HTML 顺序）
 for (const m of html.matchAll(/<script src="([^"]+)"><\/script>/g)) w.eval(read(path.join('dist', m[1])));
-// 紫微是懒加载的独立包，这里预先注入，避免 jsdom 去真的发网络请求
+// 紫微与「更多」模块引擎是懒加载的独立包，这里预先注入，避免 jsdom 去真的发网络请求
 w.eval(read(path.join('dist', w.__XJ_ASSETS__.ziwei)));
+w.eval(read(path.join('dist', w.__XJ_ASSETS__.more)));
 
 const wait = (ms = 80) => new Promise((r) => setTimeout(r, ms));
 await wait(150);
@@ -30,7 +29,7 @@ assert('今日黄历首屏已出结果', d.getElementById('out-almanac').innerHT
 assert('日期框默认填今天', /^\d{4}-\d{2}-\d{2}$/.test(d.getElementById('almanac-date').value));
 assert('小时选项 24 个', d.querySelectorAll('[data-form=bazi] select[name=hour] option').length === 25);
 assert('择日事项已填充', d.querySelectorAll('#zeri-task option').length >= 13);
-assert('更多页 chips 已生成（12 个模块）', d.querySelectorAll('#more-chips button').length === 12);
+assert('更多页 chips 已生成（16 个模块）', d.querySelectorAll('#more-chips button').length === 16);
 assert('口径与出处已挂到页脚', /口径与出处/.test(d.querySelector('footer').innerHTML));
 
 const submit = async (form, boxId, prep) => {
