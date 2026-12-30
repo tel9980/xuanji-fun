@@ -19,7 +19,7 @@ npm run dev       # http://127.0.0.1:8787
 1. esbuild 把 `src/app.js`（连同 `engine/` 与 `lunar-javascript`）打成 `dist/assets/engine.<hash>.js`，首屏只有它；
 2. `src/ziwei.js`（iztro，约 880KB）单独打成 `engine-ziwei.<hash>.js`，切到「紫微」标签页才懒加载；
 3. 复制 `web/style.css`、`web/ui.js`、`web/more.js` 并加内容 hash，生成 `index.html`、`manifest.webmanifest`、`icon.svg`、`sw.js`、`_headers`；
-4. `_headers` 让 `/assets/*` 一年强缓存（文件名带 hash），HTML 与 `sw.js` 每次回源校验。
+4. `_headers` 让 `/assets/*` 一年强缓存（文件名带 hash），HTML 每次回源校验；`sw.js` 实测仍由 Pages 以 `max-age=14400, must-revalidate` 返回（`_headers` 里给它写的规则没生效，不影响使用）。
 
 ## 测试
 
