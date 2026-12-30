@@ -145,7 +145,7 @@ try {
     // 4. 首屏
     await until(`document.readyState === 'complete' && !!document.getElementById('meta-line') && document.getElementById('meta-line').textContent.length > 0`);
     const metaLine = await evaluate(`document.getElementById('meta-line').textContent`);
-    check('首屏渲染出字库/择日口径行', /本地字库\s*\d+\s*字/.test(metaLine), metaLine);
+    check('首屏渲染出字库/择日口径行', /字库\s*\d+\s*字/.test(metaLine), metaLine);
     check('首屏没有报错提示', !(await evaluate(`document.body.innerText.includes('未知操作')`)));
     check('首屏只加载了首屏包（没把择日/起名/更多包一起拉下来）', await evaluate(`!window.XuanjiZeri && !window.XuanjiName && !window.XuanjiMoreHandlers`));
 

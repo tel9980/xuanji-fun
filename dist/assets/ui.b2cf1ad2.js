@@ -754,7 +754,7 @@ async function init() {
     if (!metaRes || !metaRes.ok) throw new Error((metaRes && metaRes.error) || '引擎初始化失败');
     const meta = metaRes.result || metaRes;
     window.__XJ_CITIES = meta.cities || [];
-    $('#meta-line').textContent = `本地字库 ${meta.charWuxingCount} 字 · 候选字 ${meta.candidateCharCount} 字 · 支持 ${meta.tasks.length} 类择日事项 · 离线可用`;
+    $('#meta-line').textContent = `字库 ${meta.charWuxingCount} 字 · 择日 ${meta.tasks.length} 类 · 离线可用`;
 
     $$('select[name=hour]').forEach((sel) => {
         for (let h = 0; h < 24; h++) {

@@ -176,7 +176,6 @@ ${sections}
   </main>
   <footer>
     <p class="fine">${esc(FOOTER)}</p>
-    <p class="fine">引擎移植自 huangziyuan-general/dsh-xuanji（MIT），历法依赖 lunar-javascript 与 iztro（均为 MIT）。本页为民俗娱乐工具，不构成任何决策建议。</p>
   </footer>
 </div>
 </body>
