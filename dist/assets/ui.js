@@ -196,7 +196,7 @@ function run(form, box, action) {
     const res = window.Xuanji.run(act, collect(form));
     if (!res.ok) { showError(box, res); return; }
     const render = RENDER[act] || (act.startsWith('name') ? renderName : null);
-    box.innerHTML = render ? render(res.result) + `<p class="note">${esc(res.disclaimer)}</p>` : '';
+    box.innerHTML = render ? render(res.result) : '';
 }
 
 async function init() {
