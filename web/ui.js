@@ -201,13 +201,19 @@ function renderZiwei(r) {
 
 function renderName(r) {
     const isGen = Array.isArray(r.candidates);
+    const poetryLine = (c) => {
+        const p = c.poetry;
+        if (!p || !p.length) return '';
+        const first = p[0];
+        const book = first.b + (first.t ? `·${first.t}` : '') + (first.a ? `·${first.a}` : '');
+        return `<div class="minor">${esc(c.char)}：「${esc(first.l)}」——《${esc(book)}》</div>`;
+    };
     if (isGen) {
-        const list = (r.candidates || []).map((c) => `<b>${esc(c.name)}</b> —— ${esc((c.chars || []).map((x) => `${x.char}（${x.wuxing || '未收录'}）`).join('、'))}；${esc(c.match || '')}`);
+        const list = (r.candidates || []).map((c) => `<b>${esc(c.name)}</b> —— ${esc((c.chars || []).map((x) => `${x.char}（${x.wuxing || '未收录'}）`).join('、'))}；${esc(c.match || '')}${(c.chars || []).map(poetryLine).join('')}`);
         let s = leadCard('候选名', `按你的喜用挑了 ${(r.candidates || []).length} 个名字`, list,
             '这些只是按五行搭配筛出来的，读音顺不顺口、寓意喜不喜欢，还要你自己把关。');
         if (r.favor) s += details('喜用依据', `<div>${pills(r.favor.favorable || [], 'good')} ${esc(r.favor.rule || '')}</div><p class="note">${esc(r.favor.note || '')}</p>`);
         const notes = [...(r.meta?.notes || []), ...(r.notes || [])];
-        notes.push('本版只做五行搭配；诗文出处与音韵声调尚未并入（缺数据，不做估算）；五格笔画见下（数理口径，单独列）。');
         if (notes.length) s += details('口径说明', `<ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
         return s;
     }
@@ -216,9 +222,16 @@ function renderName(r) {
         `<b>逐字五行：</b>${esc(chars.map((c) => (c.wuxing ? `${c.char}（${c.wuxing}）` : `${c.char}（未收录，不计分）`)).join('、'))}`,
         `<b>判定：</b>${esc(r.verdict?.verdict || '')} —— ${esc(r.verdict?.text || '')}`,
     ], '名字好不好，读音、寓意、喜不喜欢比五行更重要，这里只是传统口径的参考。');
+    if (chars.some((c) => c.poetry)) {
+        s += `<div class="card"><h2>诗文出处</h2>${chars.map((c) => {
+            if (!c.poetry) return `<div class="minor">${esc(c.char)}：未收录出处</div>`;
+            return c.poetry.map((p) => `<div class="minor">${esc(c.char)}：「${esc(p.l)}」——《${esc(p.b + (p.t ? `·${p.t}` : '') + (p.a ? `·${p.a}` : ''))}》</div>`).join('');
+        }).join('')}</div>`;
+    }
+    if (r.notes?.length) s += details('音韵提示（只提示，不判吉凶）', `<ul class="plain">${r.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
     if (r.favor) s += details('喜用依据', `<div>${pills(r.favor.favorable || [], 'good')} ${esc(r.favor.rule || '')}</div><p class="note">${esc(r.favor.note || '')}</p>`);
     if (r.sources?.length) s += details('口径出处', `<ul>${r.sources.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`);
-    s += details('口径说明', '<ul><li>本版只按五行与字库口径评估；诗文出处与音韵声调尚未并入（缺数据，不做估算）；五格笔画见下（数理口径，单独列，不参与评分）。</li></ul>');
+    s += details('口径说明', '<ul><li>五行按字库口径评估；诗文出处与音韵提示单独列出，不参与评分；五格笔画见下（数理口径，单独列）。</li></ul>');
     if (r.wuge && r.wuge.ok) {
         const g = r.wuge.grid;
         const sc = r.wuge.sancai;

@@ -7,6 +7,7 @@
 import { SHENG, KE, GAN, GAN_WUXING, ZHI, ZHI_WUXING } from './tables.js';
 import { computeBazi } from './bazi.js';
 import { resolveBirthTime } from './birth-time.js';
+import { nameData } from './name-data.js';
 
 /**
  * 常用名字五行字库（自建，按字义/偏旁通行口径，241 字）。
@@ -86,6 +87,34 @@ function favorableElements(strength) {
  * @param {{ surname:string, givenName:string, birth?:{year,month,day,hour?,minute?,gender,calendar?,isLeapMonth?,applyDST?,city?,longitude?} }} input
  *  surname 必填（用于整体音形提示，不参与五行）；birth 给出则做喜用匹配，否则只列各字五行。
  */
+/**
+ * 音韵提示：只做确定性检查（同调 / 同音叠字），不进评分、不判吉凶。
+ * @param {string[]} chars 姓 + 名 的全部字
+ * @returns {string[]} 提示文案
+ */
+function toneHints(chars) {
+    const notes = [];
+    const known = chars.map((ch) => ({ ch, ...(nameData().pinyin[ch] || {}) })).filter((x) => x.p);
+    if (known.length < 2) return notes;
+    const tones = known.map((x) => x.t);
+    if (tones.every((t) => t === tones[0]) && known.length >= 2) {
+        notes.push(`「${known.map((x) => x.ch).join('')}」声调全同（都是第 ${tones[0]} 声），连读容易发闷，定名前请朗读确认。`);
+    } else {
+        for (let i = 1; i < known.length; i++) {
+            if (known[i].t && known[i].t === known[i - 1].t) {
+                notes.push(`「${known[i - 1].ch}」「${known[i].ch}」声调相同（第 ${known[i].t} 声），连读时注意区分。`);
+            }
+        }
+    }
+    for (let i = 1; i < known.length; i++) {
+        if (known[i].p === known[i - 1].p) {
+            notes.push(`「${known[i - 1].ch}」「${known[i].ch}」同音（${known[i].p}），连读像叠字。`);
+        }
+    }
+    if (notes.length) notes.push('以上只是读音提示，不作吉凶判断。');
+    return notes;
+}
+
 export function assessName(input) {
     const surname = typeof input.surname === 'string' ? input.surname.trim() : '';
     const givenName = typeof input.givenName === 'string' ? input.givenName.trim() : '';
@@ -99,8 +128,13 @@ export function assessName(input) {
             char: ch,
             wuxing: wuxing ?? null,
             status: wuxing ? '已收录' : '未收录',
+            pinyin: nameData().pinyin[ch] ?? null,
+            poetry: nameData().poetry[ch] ?? null,
         };
     });
+
+    // 音韵只做确定性提示（同调 / 叠音），不进评分、不判吉凶
+    const toneNotes = toneHints([...surname, ...givenName]);
 
     let bazi = null;
     let favor = null;
@@ -174,7 +208,9 @@ export function assessName(input) {
         sources: [
             '喜用倾向：八字引擎简化判定（得令+得势计数法）',
             '字义五行：自建常用字库（字义/偏旁通行口径，未收录字符如实标注）',
+            '诗文出处：PiPiName 诗文数据（MIT，唐诗/宋诗/宋词原文为繁体，按字面匹配）',
         ],
+        notes: toneNotes,
         disclaimer: '名字评估为传统五行口径的本地计算，属民俗参考；名字好坏更在寓意与读音，请综合斟酌，仅供娱乐。',
     };
 }
@@ -384,12 +420,13 @@ export function generateNames(input) {
         candidates: picked.map((r) => ({
             name: `${surname}${r.given}`,
             given: r.given,
-            chars: r.chars.map((x) => ({ char: x.c, wuxing: CHAR_WUXING[x.c], meaning: x.meaning })),
+            chars: r.chars.map((x) => ({ char: x.c, wuxing: CHAR_WUXING[x.c], meaning: x.meaning, poetry: nameData().poetry[x.c] ?? null })),
             score: r.score,
             match: matchText(r),
         })),
         notes: [
-            '候选只按喜用五行与性别倾向筛字：音韵声调、方言谐音、生肖用字、与长辈重名等均不在口径内，定名前请把候选逐个读念检查。',
+            '候选只按喜用五行与性别倾向筛字：方言谐音、生肖用字、与长辈重名等不在口径内；声调提示见评估页，定名前请把候选逐个读念检查。',
+            '诗文出处取自 PiPiName 诗文数据（MIT），唐诗/宋诗/宋词为繁体原文，按字面匹配，引用保留原字。',
             ...(avoidSurname ? ['已自动避开与姓氏重复的字（如姓「林」不再用「林」字入名）。'] : []),
             ...(wantLen.includes(3) ? ['三字名只在按喜用得分排序后的前 20 个字里组合，覆盖率低于单双字名。'] : []),
             `候选字库为自建的 ${CANDIDATE_CHARS.length} 字子集（全部取自常用字五行字库），覆盖有限；字库外的字未参与生成，不代表不好。`,

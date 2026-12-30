@@ -73,6 +73,20 @@ function ensureMore() {
     return morePromise;
 }
 
+let nameDataPromise = null;
+function ensureNameData() {
+    if (globalThis.__XJ_NAME_DATA__) return Promise.resolve(globalThis.__XJ_NAME_DATA__);
+    if (!nameDataPromise) {
+        const url = (window.__XJ_ASSETS__ || {}).namedata;
+        if (!url) throw new Error('缺少起名数据地址（构建产物异常）');
+        nameDataPromise = loadScript(url).then(() => {
+            if (!globalThis.__XJ_NAME_DATA__) throw new Error('起名数据加载失败');
+            return globalThis.__XJ_NAME_DATA__;
+        }).catch((e) => { nameDataPromise = null; throw e; });
+    }
+    return nameDataPromise;
+}
+
 const handlers = {
     bazi(args) {
         const input = sharedBirth(args);
@@ -90,7 +104,8 @@ const handlers = {
     zeri(args) {
         return ok({ result: computeZeri({ task: args.task, days: Number(args.days || 30), startDate: args.startDate || undefined, shengXiao: args.shengXiao || undefined }) });
     },
-    nameAssess(args) {
+    async nameAssess(args) {
+        await ensureNameData();
         const input = { surname: args.surname || '', givenName: args.givenName || '' };
         if (args.withBirth && args.year && args.month && args.day) {
             input.birth = sharedBirth(args);
@@ -100,7 +115,8 @@ const handlers = {
         result.wuge = computeWuge(input.surname, input.givenName);
         return ok({ result });
     },
-    nameGenerate(args) {
+    async nameGenerate(args) {
+        await ensureNameData();
         const input = {
             surname: args.surname || '',
             birth: sharedBirth(args),
@@ -144,5 +160,6 @@ window.Xuanji = {
     },
     ensureZiwei,
     ensureMore,
+    ensureNameData,
     DISCLAIMER,
 };

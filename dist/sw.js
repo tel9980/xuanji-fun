@@ -1,18 +1,19 @@
 // 由 scripts/build.mjs 生成，请勿手改
-const VERSION = '14957c62';
+const VERSION = 'b06f3ab1';
 const CACHE = 'xuanji-' + VERSION;
 const PRECACHE = [
     "/",
     "/index.html",
     "/manifest.webmanifest",
     "/assets/icon.c16b0e58.svg",
-    "/assets/config.d011b058.js",
-    "/assets/engine.607dd5fd.js",
+    "/assets/config.ae27c3b5.js",
+    "/assets/engine.fd61996f.js",
     "/assets/more.0378fdf4.js",
     "/assets/moreui.5bf40fc1.js",
-    "/assets/ui.7e20d126.js",
+    "/assets/ui.8a061dd3.js",
     "/assets/style.2bfff0ca.css",
-    "/assets/engine-ziwei.1e67295a.js"
+    "/assets/engine-ziwei.1e67295a.js",
+    "/assets/namedata.642bca51.js"
 ];
 
 self.addEventListener('install', (e) => {

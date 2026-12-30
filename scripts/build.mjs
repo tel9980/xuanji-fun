@@ -41,13 +41,14 @@ function copyAsset(file, base, ext) {
 const engine = await bundle('src/app.js', 'engine');
 const ziwei = await bundle('src/ziwei.js', 'engine-ziwei');
 const more = await bundle('src/more-bundle.js', 'more');
+const nameData = await bundle('src/name-data.js', 'namedata');
 const moreUi = copyAsset('more.js', 'moreui', 'js');
 const ui = copyAsset('ui.js', 'ui', 'js');
 const css = copyAsset('style.css', 'style', 'css');
 const og = copyAsset('og.jpg', 'og', 'jpg');
 
 // 运行期配置（替代内联 script，这样 CSP 可以只允许 'self'）
-const configBuf = Buffer.from(`window.__XJ_ASSETS__ = ${JSON.stringify({ ziwei: `assets/${ziwei.name}`, more: `assets/${more.name}` })};\n`);
+const configBuf = Buffer.from(`window.__XJ_ASSETS__ = ${JSON.stringify({ ziwei: `assets/${ziwei.name}`, more: `assets/${more.name}`, namedata: `assets/${nameData.name}` })};\n`);
 const config = { name: `config.${sha(configBuf)}.js` };
 fs.writeFileSync(path.join(assets, config.name), configBuf);
 console.log(`  dist/assets/${config.name}  ${(configBuf.length / 1024).toFixed(1)}kb`);
@@ -59,7 +60,7 @@ const iconName = `icon.${sha(iconBuf)}.svg`;
 fs.writeFileSync(path.join(assets, iconName), iconBuf);
 console.log(`  dist/assets/${iconName}  ${(iconBuf.length / 1024).toFixed(1)}kb`);
 
-const version = sha(Buffer.concat([engine.name, ziwei.name, more.name, moreUi.name, ui.name, css.name, iconName, config.name].map((s) => Buffer.from(s))));
+const version = sha(Buffer.concat([engine.name, ziwei.name, more.name, nameData.name, moreUi.name, ui.name, css.name, iconName, config.name].map((s) => Buffer.from(s))));
 
 const html = fs.readFileSync(path.join(root, 'web', 'index.html'), 'utf8')
     .replace('{{CSS}}', `assets/${css.name}`)
@@ -87,7 +88,7 @@ const manifest = {
 fs.writeFileSync(path.join(dist, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2));
 
 // Service Worker：预缓存首屏与全部带 hash 的资源，离线可开
-const precache = ['/', '/index.html', '/manifest.webmanifest', `/assets/${iconName}`, `/assets/${config.name}`, `/assets/${engine.name}`, `/assets/${more.name}`, `/assets/${moreUi.name}`, `/assets/${ui.name}`, `/assets/${css.name}`, `/assets/${ziwei.name}`];
+const precache = ['/', '/index.html', '/manifest.webmanifest', `/assets/${iconName}`, `/assets/${config.name}`, `/assets/${engine.name}`, `/assets/${more.name}`, `/assets/${moreUi.name}`, `/assets/${ui.name}`, `/assets/${css.name}`, `/assets/${ziwei.name}`, `/assets/${nameData.name}`];
 const sw = `// 由 scripts/build.mjs 生成，请勿手改
 const VERSION = '${version}';
 const CACHE = 'xuanji-' + VERSION;

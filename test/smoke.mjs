@@ -16,6 +16,8 @@ for (const m of html.matchAll(/<script src="([^"]+)"><\/script>/g)) w.eval(read(
 // 紫微与「更多」模块引擎是懒加载的独立包，这里预先注入，避免 jsdom 去真的发网络请求
 w.eval(read(path.join('dist', w.__XJ_ASSETS__.ziwei)));
 w.eval(read(path.join('dist', w.__XJ_ASSETS__.more)));
+// 起名数据（笔画/拼音/诗文出处）同样是懒加载包
+w.eval(read(path.join('dist', w.__XJ_ASSETS__.namedata)));
 
 const wait = (ms = 80) => new Promise((r) => setTimeout(r, ms));
 await wait(150);

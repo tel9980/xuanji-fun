@@ -10,6 +10,12 @@ import { computeZeri } from '../engine/zeri.js';
 import { assessName, generateNames } from '../engine/name.js';
 import { computeZiwei } from '../engine/ziwei.js';
 import { computeDaliuren } from '../engine/daliuren.js';
+import { STROKES } from '../engine/strokes.js';
+import { PINYIN } from '../engine/pinyin.js';
+import { POETRY_INDEX } from '../engine/poetry-index.js';
+
+// 起名数据在浏览器里是懒加载包，node 快照测试里直接挂上
+globalThis.__XJ_NAME_DATA__ = { strokes: STROKES, pinyin: PINYIN, poetry: POETRY_INDEX };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const snapFile = path.join(here, 'golden.json');

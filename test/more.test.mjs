@@ -6,6 +6,12 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { moreHandlers } from '../src/more.js';
+import { STROKES } from '../engine/strokes.js';
+import { PINYIN } from '../engine/pinyin.js';
+import { POETRY_INDEX } from '../engine/poetry-index.js';
+
+// 起名数据在浏览器里是懒加载包，node 测试里直接挂上
+globalThis.__XJ_NAME_DATA__ = { strokes: STROKES, pinyin: PINYIN, poetry: POETRY_INDEX };
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, '..');
@@ -206,6 +212,20 @@ console.log('== 五格笔画（可选维度） ==');
     check(miss.ok === false && /未收录/.test(miss.reason || ''), '笔画表缺字如实标「未收录」');
     const bad = computeWuge('', '清');
     check(bad.ok === false, '缺姓返回不可算，不抛错');
+}
+
+console.log('== 起名：诗文出处与音韵提示 ==');
+{
+    const { assessName } = await import('../engine/name.js');
+    const r = assessName({ surname: '林', givenName: '清' });
+    check(Array.isArray(r.chars[0].poetry) && r.chars[0].poetry.length > 0, '字库内字带诗文出处');
+    check(r.chars[0].poetry[0].l.includes('清'), '出处原句确实含该字');
+    check(typeof r.chars[0].poetry[0].b === 'string' && r.chars[0].poetry[0].b.length > 0, '出处带书名');
+
+    const sameTone = assessName({ surname: '张', givenName: '清' });
+    check(sameTone.notes.some((n) => n.includes('声调')), '同声调时给出音韵提示');
+    check(sameTone.notes.some((n) => n.includes('不作吉凶判断')), '音韵提示明确不作吉凶判断');
+    check(sameTone.score === 0 && sameTone.verdict.verdict === '未评', '音韵提示不影响五行评分');
 }
 
 // ── 结果 ─────────────────────────────────────────────────────────

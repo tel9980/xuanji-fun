@@ -1,7 +1,7 @@
 // 五格笔画（天格 / 人格 / 地格 / 外格 / 总格）——传统姓名数理的简化口径。
 // 笔画取自 PiPiName/data/stoke.dat（现代笔画），与数理派常用的康熙字典笔画不同；
 // 这里只给「数」和「三才五行」，不套 81 数理吉凶表（该表流派不一，未收录，不做估算）。
-import { STROKES } from './strokes.js';
+import { nameData } from './name-data.js';
 
 const WUXING_BY_DIGIT = ['水', '木', '木', '火', '火', '土', '土', '金', '金', '水'];
 
@@ -24,12 +24,12 @@ export function computeWuge(surname, givenName) {
         return { ok: false, reason: '五格只支持 1–2 字姓 + 1–2 字名', notes };
     }
     const all = [...s, ...g];
-    const missing = all.filter((ch) => !STROKES[ch]);
+    const missing = all.filter((ch) => !nameData().strokes[ch]);
     if (missing.length) {
         return { ok: false, reason: `笔画表未收录：${missing.join('、')}`, notes };
     }
-    const ss = s.map((ch) => STROKES[ch]);
-    const gg = g.map((ch) => STROKES[ch]);
+    const ss = s.map((ch) => nameData().strokes[ch]);
+    const gg = g.map((ch) => nameData().strokes[ch]);
 
     const tian = s.length === 1 ? ss[0] + 1 : ss[0] + ss[1];
     const ren = ss[ss.length - 1] + gg[0];
@@ -46,5 +46,5 @@ export function computeWuge(surname, givenName) {
     notes.push('笔画为现代笔画口径（取自 stoke.dat），与数理派常用的康熙字典笔画（如「氵」按 4 画）不同。');
     notes.push('本页只给五格数字与三才五行，未套 81 数理吉凶表；数理吉凶流派不一，不作吉凶判定。');
     notes.push('五格不参与本页的五行评分，两套口径分开看。');
-    return { ok: true, strokes: all.map((ch) => ({ char: ch, strokes: STROKES[ch] })), grid, sancai, notes };
+    return { ok: true, strokes: all.map((ch) => ({ char: ch, strokes: nameData().strokes[ch] })), grid, sancai, notes };
 }
