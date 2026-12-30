@@ -47,10 +47,19 @@ if (process.argv.includes('--update') || !fs.existsSync(snapFile)) {
 }
 
 const prev = JSON.parse(fs.readFileSync(snapFile, 'utf8'));
+// meta.isToday 依赖「今天」是哪天，不是引擎确定性输出，比对时统一抹掉
+const norm = (o) => {
+    if (o && o.meta && typeof o.meta === 'object' && 'isToday' in o.meta) {
+        const c = { ...o, meta: { ...o.meta } };
+        delete c.meta.isToday;
+        return c;
+    }
+    return o;
+};
 let bad = 0;
 for (const k of Object.keys(cases)) {
-    const a = JSON.stringify(prev[k]);
-    const b = JSON.stringify(out[k]);
+    const a = JSON.stringify(norm(prev[k]));
+    const b = JSON.stringify(norm(out[k]));
     if (a === b) continue;
     bad++;
     console.error(`FAIL: ${k} 输出发生变化`);

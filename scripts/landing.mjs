@@ -149,4 +149,4 @@ export const LANDING = [
     },
 ];
 
-export const FOOTER = '本页全部内容由浏览器本地确定性引擎计算，不联网、不调 AI；引擎移植自 dsh-xuanji（MIT），历法 lunar-javascript，字库与出处 PiPiName（MIT）。仅供娱乐参考。';
+export const FOOTER = '引擎移植自 dsh-xuanji（MIT），历法 lunar-javascript，字库与出处 PiPiName（MIT）。仅供娱乐参考。';

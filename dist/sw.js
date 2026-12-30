@@ -1,16 +1,18 @@
 // 由 scripts/build.mjs 生成，请勿手改
-const VERSION = 'ffa96913';
+const VERSION = '6c9fc1a1';
 const CACHE = 'xuanji-' + VERSION;
 const PRECACHE = [
     "/",
     "/index.html",
     "/manifest.webmanifest",
     "/assets/icon.c16b0e58.svg",
+    "/assets/apple-touch-icon.f69e151e.png",
+    "/assets/icon-192.b23fefed.png",
     "/assets/config.baf220c8.js",
     "/assets/engine.2be248fa.js",
     "/assets/moreui.302d9361.js",
     "/assets/ui.cc64b749.js",
-    "/assets/style.d3c629ff.css",
+    "/assets/style.d28084d2.css",
     "/assets/engine-ziwei.1e67295a.js",
     "/assets/namedata.642bca51.js",
     "/assets/engine-zeri.b9919613.js",

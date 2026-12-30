@@ -29,6 +29,7 @@ body { margin: 0; background: radial-gradient(1200px 600px at 50% -100px, var(--
 .seal { width: 58px; height: 58px; border-radius: 14px; background: var(--seal-bg); border: 1px solid var(--lead-line); display: grid; place-items: center; font: 34px/1 serif; color: var(--gold); flex: none; }
 h1 { margin: 0; font-size: 26px; letter-spacing: 2px; font-weight: 600; }
 .tag { font: 12px/1 system-ui; padding: 4px 8px; border: 1px solid #6c5737; border-radius: 999px; color: var(--gold); vertical-align: middle; margin-left: 6px; letter-spacing: 0; }
+.tag { white-space: nowrap; }
 .sub { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
 .tabs button, .subtabs button { background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 10px; padding: 8px 16px; cursor: pointer; font-size: 14px; transition: .15s; }
@@ -107,11 +108,15 @@ button.ghost:hover { color: var(--ink); border-color: #55506d; }
 
 /* 移动端与触屏 */
 @media (max-width: 640px) {
-  .tabs { gap: 6px; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 10px; -webkit-overflow-scrolling: touch; }
-  .tabs button { flex: 0 0 auto; padding: 8px 12px; font-size: 13px; }
+  /* 标签栏折行显示全部入口，不用横向滑动（6 个标签两行刚好放得下） */
+  .tabs { gap: 6px; flex-wrap: wrap; overflow-x: visible; padding-bottom: 10px; }
+  .tabs button { flex: 0 1 auto; padding: 9px 12px; font-size: 13px; }
   /* 「更多」的 chips 同样横向滚动，不占满整屏 */
-  .chips { gap: 6px; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+  .chips { gap: 6px; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 6px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
   .chip { flex: 0 0 auto; padding: 6px 12px; font-size: 12px; }
+  /* iOS 上输入框字号小于 16px 会触发聚焦缩放 */
+  input, select { font-size: 16px; }
   .toolbar { flex-wrap: wrap; }
   .form { padding: 14px; }
   .row { gap: 10px; }
@@ -121,6 +126,10 @@ button.ghost:hover { color: var(--ink); border-color: #55506d; }
   .big { font-size: 17px; }
   .grid { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
   table { display: block; overflow-x: auto; white-space: nowrap; }
+  .seal { width: 46px; height: 46px; font-size: 26px; border-radius: 12px; }
+  .hero { gap: 12px; }
+  .prefs { gap: 6px; }
+  .prefs button { padding: 6px 8px; font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
@@ -144,7 +153,7 @@ button.ghost:hover { color: var(--ink); border-color: #55506d; }
 
 /* ── 头部偏好设置（主题 / 字号） ─────────────────────────────── */
 .prefs { display: flex; gap: 8px; margin-left: auto; align-items: center; }
-.prefs button { background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 9px; padding: 7px 12px; font-size: 12px; cursor: pointer; }
+.prefs button { background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 9px; padding: 7px 12px; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .prefs button:hover { color: var(--ink); border-color: var(--gold); }
 
 /* ── 打印：只留内容 ───────────────────────────────────────────── */
