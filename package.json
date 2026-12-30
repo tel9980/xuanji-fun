@@ -7,13 +7,15 @@
   "license": "MIT",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "dev": "node scripts/build.mjs && python3 -m http.server 8787 --directory dist"
+    "dev": "node scripts/build.mjs && python3 -m http.server 8787 --directory dist",
+    "test": "node scripts/build.mjs && node test/smoke.mjs"
   },
   "dependencies": {
     "iztro": "^2.6.3",
     "lunar-javascript": "^1.7.3"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "jsdom": "^29.0.0"
   }
 }

@@ -95,7 +95,6 @@ function collect(form) {
         args[el.name] = el.type === 'checkbox' ? el.checked : el.value;
     }
     const d = args.date;
-    delete args.date;
     if (d) { const { y, m, d: day } = dateParts(d); args.year = y; args.month = m; args.day = day; }
     return args;
 }
@@ -103,12 +102,15 @@ function collect(form) {
 function run(form, box, action) {
     const act = action || form.dataset.form;
     const res = window.Xuanji.run(act, collect(form));
-    box.innerHTML = res.ok ? RENDER[act](res.result) + `<p class="note">${esc(res.disclaimer)}</p>` : '';
-    if (!res.ok) showError(box, res);
+    if (!res.ok) { showError(box, res); return; }
+    const render = RENDER[act] || (act.startsWith('name') ? renderName : null);
+    box.innerHTML = render ? render(res.result) + `<p class="note">${esc(res.disclaimer)}</p>` : '';
 }
 
 async function init() {
-    const meta = window.Xuanji.run('meta').result;
+    const metaRes = window.Xuanji.run('meta');
+    if (!metaRes || !metaRes.ok) throw new Error((metaRes && metaRes.error) || '引擎初始化失败');
+    const meta = metaRes.result || metaRes;
     $('#meta-line').textContent = `本地字库 ${meta.charWuxingCount} 字 · 候选字 ${meta.candidateCharCount} 字 · 支持 ${meta.tasks.length} 类择日事项 · 离线可用`;
 
     $$('select[name=hour]').forEach((sel) => {
@@ -156,4 +158,7 @@ async function init() {
 
     run($('[data-form=almanac]'), $('#out-almanac'));
 }
-init();
+init().catch((err) => {
+    const box = document.getElementById('out-almanac');
+    if (box) box.innerHTML = `<div class="error">初始化失败：${esc((err && err.message) || err)}</div>`;
+});
