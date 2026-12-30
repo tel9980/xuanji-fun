@@ -10,6 +10,7 @@ import { computeMeihua } from './meihua.js';
 import { FULL_DECK } from './tarot.js';
 import { computeMbti } from './mbti.js';
 import { CITATIONS, citationBooks } from './citations.js';
+import { computeDaliuren } from './daliuren.js';
 
 // ── 独立原语（不与被测模块共享常量，保证重算独立）──
 const GAN = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
@@ -98,6 +99,28 @@ export function runVerification() {
     add('引文', '每条引文有书目/主题/引文且非空', (() => {
         return CITATIONS.every((c) => c.book && c.topic && c.quote && c.quote.length > 0);
     })());
+
+    // ── 大六壬（实验模块的手算锚点）──
+    // 下面三个用例的预期值是照通行口诀在纸上推的，不是拿实现跑出来再抄回去：
+    //   戊寅日（2026-12-30）月将丑。
+    //   · 丑时（伏吟）：阳日无克取干上神 → 戊寄巳，初传巳；巳刑申，中传申；申刑寅，末传寅。
+    //   · 未时（返吟）：月将丑加未，天地盘对冲；有克取克发用，返吟三传首尾相同 → 寅申寅。
+    //   · 卯时（贼克）：四课 戊/卯、卯/丑、寅/子、子/戌，只有课二下贼上（卯木克丑土）→ 初传丑；
+    //     丑上神亥，亥上神酉 → 丑亥酉。
+    const daliurenCase = (hour) => computeDaliuren({ year: 2026, month: 12, day: 30, hour });
+    add('大六壬（手算）', '戊寅日丑时·月将丑 伏吟 → 巳申寅', (() => {
+        const r = daliurenCase(2);
+        return r.sanChuan.join('') === '巳申寅' && /伏吟/.test(r.meta && r.meta.method || '');
+    })(), `三传=${daliurenCase(2).sanChuan.join('')} 法=${daliurenCase(2).meta && daliurenCase(2).meta.method}`);
+    add('大六壬（手算）', '戊寅日未时·月将丑 返吟 → 寅申寅（首尾相同）', (() => {
+        const r = daliurenCase(14);
+        const sc = r.sanChuan.join('');
+        return sc === '寅申寅' && /返吟/.test(r.meta && r.meta.method || '');
+    })(), `三传=${daliurenCase(14).sanChuan.join('')} 法=${daliurenCase(14).meta && daliurenCase(14).meta.method}`);
+    add('大六壬（手算）', '戊寅日卯时·月将丑 贼克 → 丑亥酉', (() => {
+        const r = daliurenCase(6);
+        return r.sanChuan.join('') === '丑亥酉' && r.meta && r.meta.method === '贼克';
+    })(), `三传=${daliurenCase(6).sanChuan.join('')} 法=${daliurenCase(6).meta && daliurenCase(6).meta.method}`);
 
     return results;
 }

@@ -109,6 +109,10 @@ button.ghost:hover { color: var(--ink); border-color: #55506d; }
 @media (max-width: 640px) {
   .tabs { gap: 6px; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 10px; -webkit-overflow-scrolling: touch; }
   .tabs button { flex: 0 0 auto; padding: 8px 12px; font-size: 13px; }
+  /* 「更多」的 chips 同样横向滚动，不占满整屏 */
+  .chips { gap: 6px; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+  .chip { flex: 0 0 auto; padding: 6px 12px; font-size: 12px; }
+  .toolbar { flex-wrap: wrap; }
   .form { padding: 14px; }
   .row { gap: 10px; }
   label { flex: 1 1 100%; }
@@ -158,3 +162,15 @@ button.ghost:hover { color: var(--ink); border-color: #55506d; }
 
 /* 口径标注（简化 / 实验性实现提示） */
 .note.caution { color: var(--gold); border-left: 2px solid var(--gold); padding: 4px 0 4px 10px; background: var(--card2); border-radius: 0 6px 6px 0; }
+
+/* 静态落地页（/bazi/ 这类每个功能一页的说明页，不加载 JS） */
+.brand { color: var(--gold); text-decoration: none; font-size: 20px; font-weight: 600; letter-spacing: 1px; }
+.landing h1 { margin: 6px 0 12px; }
+.landing .lead { margin: 0 0 18px; font-size: 15px; line-height: 1.8; color: var(--ink); }
+.landing .cta { display: inline-block; margin: 0 0 22px; padding: 10px 20px; border: 1px solid var(--lead-line); border-radius: 12px; background: var(--lead-bg); color: var(--gold); text-decoration: none; font-size: 15px; }
+.landing .cta:hover { border-color: var(--gold); }
+.landing .card ul { margin: 0; padding-left: 20px; }
+.landing .card li { margin: 6px 0; line-height: 1.75; }
+.landing .card p { margin: 6px 0; line-height: 1.8; }
+.landing-links { margin: 24px 0 0; font-size: 13px; color: var(--muted); line-height: 2.2; }
+.landing-links a { color: var(--gold); margin-right: 14px; white-space: nowrap; }

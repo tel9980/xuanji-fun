@@ -19,7 +19,7 @@ const SEX = ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '猴', '鸡
 function kv(k, v) { return `<div class="kv"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`; }
 function card(title, body) { return `<div class="card"><h2>${esc(title)}</h2>${body}</div>`; }
 function pills(list, cls = '') { return (list || []).map((x) => `<span class="pill ${cls}">${esc(x)}</span>`).join(''); }
-function showError(box, res) { box.innerHTML = `<div class="error">${esc((res && res.error) || '计算失败')}</div>`; }
+function showError(box, res) { box.innerHTML = `<div class="error" role="alert">${esc((res && res.error) || '计算失败')}</div>`; }
 function dateParts(ymd) { const [y, m, d] = ymd.split('-').map(Number); return { y, m, d }; }
 
 // ---------- 通俗解读：先给大白话结论，技术细节折叠在下面 ----------
@@ -405,8 +405,79 @@ function addToolbar(box) {
         png.textContent = ok ? '已保存 ✓' : '保存失败';
         setTimeout(() => { png.textContent = '存为图片'; png.disabled = false; }, 1800);
     });
-    bar.append(btn, png);
+    const link = document.createElement('button');
+    link.type = 'button';
+    link.className = 'ghost small';
+    link.textContent = '复制本页链接';
+    link.title = '把这次输入一起带走：打开链接的人会看到同样的结果';
+    link.addEventListener('click', async () => {
+        const url = location.href;
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(url);
+            else {
+                const ta = document.createElement('textarea');
+                ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0';
+                document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
+            }
+            link.textContent = '链接已复制 ✓';
+        } catch { link.textContent = '复制失败，请手动复制地址栏'; }
+        setTimeout(() => { link.textContent = '复制本页链接'; }, 1800);
+    });
+    bar.append(btn, png, link);
     box.append(bar);
+}
+
+// ---------- 本地历史记录（只存这台设备的浏览器里，不上传） ----------
+const LS_HISTORY = 'xuanji:history';
+const HISTORY_MAX = 12;
+
+function historyLabel(act) {
+    if (currentTab === 'more') {
+        const mod = (window.XuanjiMore || []).find((m) => m.key === act);
+        return mod && mod.label ? mod.label : act;
+    }
+    const btn = $(`#tabs button[data-tab="${currentTab}"]`);
+    return btn ? btn.textContent.trim() : currentTab;
+}
+
+function readHistory() {
+    try {
+        const raw = lsGet(LS_HISTORY);
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list.filter((x) => x && x.url) : [];
+    } catch { return []; }
+}
+
+function fmtTime(ts) {
+    try {
+        const d = new Date(ts);
+        const p = (n) => String(n).padStart(2, '0');
+        return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    } catch { return ''; }
+}
+
+function renderHistory() {
+    const list = readHistory();
+    const box = $('#history-list');
+    if (!box) return;
+    const count = $('#history-count');
+    if (count) count.textContent = list.length ? `（${list.length} 条）` : '';
+    if (!list.length) {
+        box.innerHTML = '<li class="note">还没有记录：算一次就会自动存在这里（只存本机）。</li>';
+        return;
+    }
+    box.innerHTML = list.map((x) =>
+        `<li><a href="${esc(x.url)}">${esc(x.label || '记录')}</a> <span class="note">${esc(fmtTime(x.time))}</span></li>`).join('');
+}
+
+function pushHistory(act) {
+    const params = new URLSearchParams(location.search);
+    if (!params.get('tab')) return; // 没有可复现的参数就不记
+    const url = `${location.pathname}?${params.toString()}`;
+    const list = readHistory().filter((x) => x.url !== url);
+    list.unshift({ url, label: historyLabel(act), time: Date.now() });
+    lsSet(LS_HISTORY, JSON.stringify(list.slice(0, HISTORY_MAX)));
+    renderHistory();
 }
 
 // ---------- 运行 ----------
@@ -416,6 +487,7 @@ async function run(form, box, action, renderFn) {
     const act = action || form.dataset.form;
     const btn = form.querySelector('button[type=submit]');
     if (btn) btn.disabled = true;
+    box.setAttribute('aria-busy', 'true');
     box.innerHTML = '<p class="note loading">算着…</p>';
     try {
         const res = await window.Xuanji.run(act, collect(form));
@@ -425,9 +497,11 @@ async function run(form, box, action, renderFn) {
         addToolbar(box);
         saveForm(form);
         syncUrl(form, act);
+        pushHistory(act);
     } catch (e) {
         showError(box, { error: (e && e.message) || String(e) });
     } finally {
+        box.removeAttribute('aria-busy');
         if (btn) btn.disabled = false;
     }
 }
@@ -630,6 +704,17 @@ async function init() {
             const act = currentTab === 'more' ? (activeMore && activeMore.key) : currentTab;
             if (act) run(form, box, act, currentTab === 'more' && activeMore ? activeMore.render : undefined);
         }
+    }
+
+    // 本地历史记录（纯本机，不入网）
+    const footerEl = $('footer');
+    if (footerEl) {
+        const h = document.createElement('details');
+        h.className = 'more';
+        h.id = 'history-box';
+        h.innerHTML = '<summary>最近记录<span id="history-count"></span>（只存本机浏览器，不上传）</summary><ul class="plain" id="history-list"></ul>';
+        footerEl.append(h);
+        renderHistory();
     }
 
     // 口径与出处

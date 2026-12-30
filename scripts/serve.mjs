@@ -12,8 +12,9 @@ http.createServer((req, res) => {
     let file = path.join(root, decodeURIComponent(url.pathname));
     if (!file.startsWith(root)) { res.writeHead(403).end('forbidden'); return; }
     if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
-    if (!fs.existsSync(file)) file = path.join(root, 'index.html');
+    let status = 200;
+    if (!fs.existsSync(file)) { file = path.join(root, '404.html'); status = 404; }
     const buf = fs.readFileSync(file);
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    res.writeHead(status, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(buf);
 }).listen(port, () => console.log(`xuanji-fun dev: http://127.0.0.1:${port}`));

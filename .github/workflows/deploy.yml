@@ -18,6 +18,12 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm test
+      - id: chrome
+        uses: browser-actions/setup-chrome@v1
+      - name: 真浏览器 E2E（懒加载包 / 提交出结果）
+        run: node test/e2e.mjs
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
       - uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

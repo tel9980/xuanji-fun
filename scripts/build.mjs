@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { TASKS } from '../engine/zeri.js';
 import { CHAR_WUXING, CANDIDATE_CHARS } from '../engine/name.js';
+import { LANDING, FOOTER } from './landing.mjs';
 
 const root = process.cwd();
 const dist = path.join(root, 'dist');
@@ -107,6 +108,123 @@ const html = fs.readFileSync(path.join(root, 'web', 'index.html'), 'utf8')
     .replaceAll('/assets/icon.svg', `/assets/${iconName}`);
 fs.writeFileSync(path.join(dist, 'index.html'), html);
 
+const SITE = 'https://xj.1211.cc.cd';
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// 每个功能一个静态落地页：无 JS 也能读，搜索引擎可索引，页内直达对应标签页。
+for (const p of LANDING) {
+    const dir = path.join(dist, p.slug);
+    fs.mkdirSync(dir, { recursive: true });
+    const ld = {
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        '@id': `${SITE}/${p.slug}/`,
+        url: `${SITE}/${p.slug}/`,
+        name: p.title,
+        description: p.description,
+        inLanguage: 'zh-CN',
+        isPartOf: { '@id': `${SITE}/#website` },
+        mainEntity: { '@id': `${SITE}/#app` },
+        breadcrumb: {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+                { '@type': 'ListItem', position: 1, name: '首页', item: `${SITE}/` },
+                { '@type': 'ListItem', position: 2, name: p.nav, item: `${SITE}/${p.slug}/` },
+            ],
+        },
+    };
+    const links = LANDING.filter((x) => x.slug !== p.slug)
+        .map((x) => `<a href="/${x.slug}/">${esc(x.nav)}</a>`)
+        .join('');
+    const sections = p.sections
+        .map(([title, items]) => `    <section class="card">\n      <h2>${esc(title)}</h2>\n${items.map((it) => `      <p>${esc(it)}</p>`).join('\n')}\n    </section>`)
+        .join('\n');
+    const page = `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(p.title)}</title>
+<meta name="description" content="${esc(p.description)}">
+<meta name="theme-color" content="#1b1a24">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="玄机阁 · 娱乐版">
+<meta property="og:title" content="${esc(p.title)}">
+<meta property="og:description" content="${esc(p.description)}">
+<meta property="og:url" content="${SITE}/${p.slug}/">
+<meta property="og:image" content="${SITE}/assets/${og.name}">
+<link rel="canonical" href="${SITE}/${p.slug}/">
+<link rel="icon" href="/assets/${iconName}" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/${css.name}">
+<script type="application/ld+json">${JSON.stringify(ld)}</script>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="seal">玄</div>
+    <div>
+      <a class="brand" href="/">玄机阁 · 娱乐版</a>
+      <p class="sub">干支 · 星曜 · 宜忌 · 字库 — 全部在浏览器本地确定性计算，不联网、不上传、不调 AI</p>
+    </div>
+  </header>
+  <main id="main" class="landing">
+    <h1>${esc(p.h1)}</h1>
+    <p class="lead">${esc(p.lead)}</p>
+    <a class="cta" href="/?tab=${p.tab}">打开「${esc(p.nav)}」 →</a>
+${sections}
+    <p class="landing-links">其它工具：${links}<a href="/">返回首页</a></p>
+  </main>
+  <footer>
+    <p class="fine">${esc(FOOTER)}</p>
+    <p class="fine">引擎移植自 huangziyuan-general/dsh-xuanji（MIT），历法依赖 lunar-javascript 与 iztro（均为 MIT）。本页为民俗娱乐工具，不构成任何决策建议。</p>
+  </footer>
+</div>
+</body>
+</html>
+`;
+    fs.writeFileSync(path.join(dir, 'index.html'), page);
+}
+console.log(`  ${LANDING.length} 个静态落地页：${LANDING.map((p) => '/' + p.slug + '/').join(' ')}`);
+
+// 404 页（Cloudflare Pages 自动使用 dist/404.html）
+const notFound = `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>页面走丢了 · 玄机阁</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1b1a24">
+<link rel="icon" href="/assets/${iconName}" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/${css.name}">
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="seal">玄</div>
+    <div>
+      <a class="brand" href="/">玄机阁 · 娱乐版</a>
+      <p class="sub">干支 · 星曜 · 宜忌 · 字库 — 全部在浏览器本地确定性计算</p>
+    </div>
+  </header>
+  <main id="main" class="landing">
+    <h1>这个地址没有内容</h1>
+    <p class="lead">链接可能拼错了，或者这个功能换过位置。下面这些都能直接用：</p>
+    <a class="cta" href="/">回到首页 →</a>
+    <section class="card">
+      <h2>常用入口</h2>
+      <p><a href="/huangli/">今日黄历</a> · <a href="/bazi/">八字排盘</a> · <a href="/ziwei/">紫微斗数</a> · <a href="/qiming/">起名评估</a> · <a href="/zeri/">择日筛选</a> · <a href="/gengduo/">更多模块</a></p>
+    </section>
+  </main>
+  <footer>
+    <p class="fine">${esc(FOOTER)}</p>
+  </footer>
+</div>
+</body>
+</html>
+`;
+fs.writeFileSync(path.join(dist, '404.html'), notFound);
+
 const manifest = {
     name: '玄机阁 · 娱乐版',
     short_name: '玄机阁',
@@ -142,9 +260,13 @@ self.addEventListener('fetch', (e) => {
     const url = new URL(req.url);
     if (url.origin !== location.origin) return;
     if (req.mode === 'navigate') {
+        // 只有首页（/?tab=…）才回写缓存里的应用外壳；/bazi/ 这类静态说明页不覆盖它。
+        const isShell = url.pathname === '/' || url.pathname === '/index.html';
         e.respondWith(
-            fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('/index.html', copy)); return res; })
-                .catch(() => caches.match('/index.html'))
+            fetch(req).then((res) => {
+                if (isShell && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('/index.html', copy)); }
+                return res;
+            }).catch(() => caches.match('/index.html'))
         );
         return;
     }
@@ -182,7 +304,8 @@ fs.appendFileSync(path.join(dist, '_headers'), securityHeaders);
 fs.writeFileSync(path.join(dist, 'robots.txt'), 'User-agent: *\nAllow: /\n\nSitemap: https://xj.1211.cc.cd/sitemap.xml\n');
 fs.writeFileSync(path.join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://xj.1211.cc.cd/</loc><changefreq>monthly</changefreq><priority>1.0</priority></url>
+  <url><loc>${SITE}/</loc><changefreq>monthly</changefreq><priority>1.0</priority></url>
+${LANDING.map((p) => `  <url><loc>${SITE}/${p.slug}/</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>`).join('\n')}
 </urlset>
 `);
 

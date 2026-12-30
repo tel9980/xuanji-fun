@@ -1,16 +1,16 @@
 // 由 scripts/build.mjs 生成，请勿手改
-const VERSION = '495cd1c7';
+const VERSION = 'd8f21353';
 const CACHE = 'xuanji-' + VERSION;
 const PRECACHE = [
     "/",
     "/index.html",
     "/manifest.webmanifest",
     "/assets/icon.c16b0e58.svg",
-    "/assets/config.60b5ae2b.js",
+    "/assets/config.baf220c8.js",
     "/assets/engine.2be248fa.js",
     "/assets/moreui.302d9361.js",
-    "/assets/ui.c1dc98bd.js",
-    "/assets/style.2bfff0ca.css",
+    "/assets/ui.366960d3.js",
+    "/assets/style.27500e16.css",
     "/assets/engine-ziwei.1e67295a.js",
     "/assets/namedata.642bca51.js",
     "/assets/engine-zeri.b9919613.js",
@@ -28,7 +28,7 @@ const PRECACHE = [
     "assets/more-trend.5d2481af.js",
     "assets/more-numerology.c722cbd6.js",
     "assets/more-xuankong.3e75672f.js",
-    "assets/more-verify.384bec4e.js",
+    "assets/more-verify.35664ddd.js",
     "assets/more-caliber.1b15b8d7.js",
     "assets/more-trace.bd0b54cb.js"
 ];
@@ -47,9 +47,13 @@ self.addEventListener('fetch', (e) => {
     const url = new URL(req.url);
     if (url.origin !== location.origin) return;
     if (req.mode === 'navigate') {
+        // 只有首页（/?tab=…）才回写缓存里的应用外壳；/bazi/ 这类静态说明页不覆盖它。
+        const isShell = url.pathname === '/' || url.pathname === '/index.html';
         e.respondWith(
-            fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('/index.html', copy)); return res; })
-                .catch(() => caches.match('/index.html'))
+            fetch(req).then((res) => {
+                if (isShell && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('/index.html', copy)); }
+                return res;
+            }).catch(() => caches.match('/index.html'))
         );
         return;
     }

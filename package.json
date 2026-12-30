@@ -8,9 +8,10 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/build.mjs && node scripts/serve.mjs",
-    "test": "node scripts/build.mjs && node test/smoke.mjs && node test/golden.mjs && node test/more.test.mjs",
+    "test": "node scripts/build.mjs && node test/smoke.mjs && node test/golden.mjs && node test/more.test.mjs && node test/unit.test.mjs && node test/pages.test.mjs",
     "golden": "node test/golden.mjs",
-    "golden:update": "node test/golden.mjs --update"
+    "golden:update": "node test/golden.mjs --update",
+    "e2e": "node test/e2e.mjs"
   },
   "dependencies": {
     "iztro": "^2.6.3",
