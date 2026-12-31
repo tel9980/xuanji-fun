@@ -232,6 +232,26 @@ console.log('== 起名：诗文出处与音韵提示 ==');
     check(r.chars[0].wuxing === '水', '五行值本身未被改写');
 }
 
+// ── 用神：婚恋关键词要能定到六亲（男看妻财、女看官鬼） ──────────
+console.log('== 用神：婚恋 ==');
+{
+    const { resolveYongShen } = await import('../engine/liuyao.js');
+    const lines = [
+        { idx: 1, name: '初爻', ganZhi: '庚子', liuqin: '父母', wangShuai: '旺', deLing: true, xunKong: false, chong: null, moving: false, isShi: false, isYing: false },
+        { idx: 2, name: '二爻', ganZhi: '庚寅', liuqin: '妻财', wangShuai: '相', deLing: true, xunKong: false, chong: null, moving: false, isShi: false, isYing: false },
+        { idx: 3, name: '三爻', ganZhi: '庚辰', liuqin: '妻财', wangShuai: '囚', deLing: false, xunKong: false, chong: null, moving: true, isShi: true, isYing: false },
+        { idx: 4, name: '四爻', ganZhi: '丁亥', liuqin: '官鬼', wangShuai: '休', deLing: false, xunKong: false, chong: null, moving: false, isShi: false, isYing: false },
+        { idx: 5, name: '五爻', ganZhi: '丁酉', liuqin: '父母', wangShuai: '死', deLing: false, xunKong: false, chong: null, moving: false, isShi: false, isYing: false },
+        { idx: 6, name: '上爻', ganZhi: '丁未', liuqin: '妻财', wangShuai: '囚', deLing: false, xunKong: false, chong: null, moving: false, isShi: false, isYing: true },
+    ];
+    const y = resolveYongShen('是否有姻缘', lines, { shi: 3, ying: 6 });
+    check(y.found === true, '「是否有姻缘」能定用神（不再返回没定位出来）');
+    check(y.targets.includes('妻财') && y.targets.includes('官鬼'), '婚恋并列妻财与官鬼，不替用户选性别');
+    check(/男问以妻财/.test(y.note) && /女问以官鬼/.test(y.note), '用神说明里写明男看妻财、女看官鬼');
+    const noQ = resolveYongShen('', lines, { shi: 3, ying: 6 });
+    check(noQ.found === false, '没写问题仍然不猜用神');
+}
+
 // ── 结果 ─────────────────────────────────────────────────────────
 console.log(`more: ${total - failed}/${total} passed`);
 if (failed > 0) {

@@ -82,6 +82,15 @@ code { background: var(--card2); padding: 1px 5px; border-radius: 4px; }
 .big { font-size: 20px; line-height: 1.4; margin: 0 0 12px; color: var(--ink); font-weight: 600; }
 ul.plain { margin: 0; padding-left: 18px; }
 ul.plain li { margin: 7px 0; color: #d9d4cb; }
+/* 六爻卦象：六行阴阳线，自上而下（上爻→初爻） */
+.hex { margin: 2px 0 14px; display: flex; flex-direction: column; gap: 6px; max-width: 300px; }
+.hex-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.hex-label { width: 34px; flex: none; }
+.hex-bar { flex: 1; display: flex; gap: 8px; height: 8px; }
+.hex-bar i { flex: 1; border-radius: 3px; background: var(--gold); }
+.hex-row.moving .hex-bar i { background: var(--jade); }
+.hex-mark { width: 42px; flex: none; color: var(--gold); white-space: nowrap; }
+
 details.more { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 18px; margin-bottom: 14px; }
 details.more summary { cursor: pointer; color: var(--muted); font-size: 13px; user-select: none; }
 details.more[open] summary { margin-bottom: 12px; color: var(--gold); }

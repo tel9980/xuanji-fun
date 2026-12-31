@@ -91,6 +91,23 @@
         return (arr || []).filter(function (x) { return x !== undefined && x !== null && x !== ''; }).join(sep || '、') || '—';
     }
 
+    /** 六爻卦象：六行阴阳线，自上而下（上爻→初爻），标出世/应与动爻。 */
+    function hexHtml(r) {
+        var lines = r.lines || [];
+        if (!lines.length) return '';
+        var rows = lines.slice().reverse().map(function (l) {
+            var yin = l.yinYang !== '阳';
+            var bar = yin ? '<i class="half"></i><i class="half"></i>' : '<i></i>';
+            var mark = (l.isShi ? '世' : (l.isYing ? '应' : '')) + (l.moving ? '·动' : '');
+            return '<div class="hex-row' + (l.moving ? ' moving' : '') + '">' +
+                '<span class="hex-label">' + esc(l.name) + '</span>' +
+                '<span class="hex-bar">' + bar + '</span>' +
+                '<span class="hex-mark">' + esc(mark) + '</span>' +
+                '</div>';
+        }).join('');
+        return '<div class="hex" role="img" aria-label="卦象 ' + esc((r.ben || {}).name || '') + '">' + rows + '</div>';
+    }
+
     /** 摇一摇区（六爻 / 梅花 / 小六壬 / 奇门 / 大六壬共用）。 */
     function tossPlay(dice, tip, btnText) {
         return '<div class="toss">' +
@@ -138,25 +155,45 @@
                 var U = ui();
                 var meta = r.meta || {};
                 var ben = r.ben || {};
-                var lines = [];
-                lines.push('本卦 <b>' + esc(ben.name) + '</b>（' + esc(ben.kingWen || '') + '）：' + esc(ben.gist || ''));
-                if (r.bian) lines.push('变卦 <b>' + esc(r.bian.name) + '</b>：' + esc(r.bian.gist || ''));
-                if (r.shiYing) {
-                    lines.push('世爻在' + esc(r.shiYing.shiName) + '、应爻在' + esc(r.shiYing.yingName) + '——「世」代表你自己，「应」代表对方或所问之事');
-                }
                 var moving = r.moving || [];
-                lines.push(moving.length
-                    ? '有 ' + moving.length + ' 个动爻（' + list(moving.map(function (m) { return m.name; })) + '），事情在变'
-                    : '六爻都不动，局面比较稳');
+                var guide = r.liuqinGuide || {};
+                var plain = [];
+
+                plain.push('这一卦叫「<b>' + esc(ben.name) + '</b>」' +
+                    (r.bian ? '，动爻一变就成了「<b>' + esc(r.bian.name) + '</b>」' : '') + '。');
+                if (ben.gist) plain.push('本卦的意思：' + esc(String(ben.gist).replace(/[。；;]\s*$/, '')) + '。');
+                if (r.bian && r.bian.gist) plain.push('变卦的意思：' + esc(String(r.bian.gist).replace(/[。；;]\s*$/, '')) + '——事情大概会往这个方向走。');
+                if (r.shiYing) {
+                    plain.push('「世」在' + esc(r.shiYing.shiName) + '，是问卦的人（你）；「应」在' + esc(r.shiYing.yingName) + '，是对方或所问的事。');
+                }
+                plain.push(moving.length
+                    ? '有 ' + moving.length + ' 个爻在动（' + esc(list(moving.map(function (m) { return m.name; }))) + '），说明事情正在变化。'
+                    : '六个爻都没动，局面比较稳，一时半会儿不会有大的变化。');
                 if (r.yongShen) {
                     if (r.yongShen.found) {
-                        lines.push('用神取' + esc(list(r.yongShen.targets)) + '，' + esc(r.yongShen.note || ''));
+                        var tg = r.yongShen.targets || [];
+                        plain.push('看这件事该看「' + esc(list(tg)) + '」——' +
+                            esc(tg.map(function (k) { return k + '＝' + (guide[k] || k); }).join('；')) + '。');
+                        if (String(r.yongShen.note || '').indexOf('婚恋') >= 0) {
+                            plain.push('问姻缘的老规矩：<b>男看妻财、女看官鬼</b>。两个都摆出来了，你按自己的情况取一个。');
+                        }
+                        var yl = r.yongShen.lines || [];
+                        if (yl.length) {
+                            plain.push('它们在这卦里：' + esc(yl.map(function (l) {
+                                return l.name + '（' + l.liuqin + (l.isShi ? '·世' : '') + (l.moving ? '·动' : '') + '·' + l.wangShuai + '）';
+                            }).join('、')) + '（旺＝最有力，相＝有力，休＝一般，囚＝弱，死＝很弱）');
+                        }
                     } else {
-                        lines.push('用神没定位出来：' + esc(r.yongShen.reason || '问题描述不够具体，可以写得更明确些'));
+                        plain.push('这件事该看哪一类，我还没认出来。六爻传统按事情分五类：' +
+                            '求财看「妻财」、问工作官司看「官鬼」、问文书考试看「父母」、问孩子看「子孙」、问朋友看「兄弟」。' +
+                            '把问题写具体一点（比如「这次面试能不能过」「这笔钱能不能收回来」）就能对上。');
                     }
                 }
-                var body = U.leadCard('六爻 · 所问：' + (meta.question || '（未写）'), esc(ben.name) + ' · ' + esc(ben.kingWen || ''),
-                    lines, r.disclaimer || '起卦日期：' + (meta.solarText || '今天'));
+                var body = '<div class="card lead"><h2>六爻 · 所问：' + esc(meta.question || '（未写）') + '</h2>' +
+                    hexHtml(r) +
+                    '<p class="big">' + esc(ben.name) + (ben.kingWen ? ' · 第 ' + esc(ben.kingWen) + ' 卦' : '') + '</p>' +
+                    '<ul class="plain">' + plain.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' +
+                    '<p class="note">' + esc(r.disclaimer || ('起卦日期：' + (meta.solarText || '今天'))) + '</p></div>';
 
                 var detail = '';
                 detail += '<h3>六爻明细</h3>' + table(
@@ -164,7 +201,7 @@
                     (r.lines || []).map(function (l) {
                         return [
                             l.name, l.liushen, l.ganZhi, l.liuqin,
-                            l.yinYang === 1 ? '阳' : '阴',
+                            l.yinYang === '阳' ? '阳' : '阴',
                             l.moving ? '动' : '',
                             l.isShi ? '世' : (l.isYing ? '应' : ''),
                             l.wangShuai,
@@ -192,6 +229,11 @@
                 if (r.yongShen && r.yongShen.lines && r.yongShen.lines.length) {
                     detail += '<h3>用神落点</h3>' + table(['爻位', '六亲', '干支', '旺衰', '旬空'],
                         r.yongShen.lines.map(function (l) { return [l.name, l.liuqin, l.ganZhi, l.wangShuai, l.xunKong]; }));
+                }
+                if (r.yongShen && r.yongShen.note) detail += '<p class="note">' + esc(r.yongShen.note) + '</p>';
+                if (r.yongShen && r.yongShen.yingqi && r.yongShen.yingqi.length) {
+                    detail += '<h3>应期参考（启发式，不可据此断死月日）</h3><ul class="plain">' +
+                        r.yongShen.yingqi.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
                 }
                 detail += '<h3>时间与起卦</h3>' + table(['项目', '值'], [
                     ['起卦日期（公历）', meta.solarText],

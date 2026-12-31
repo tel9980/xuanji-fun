@@ -1,5 +1,5 @@
 // 由 scripts/build.mjs 生成，请勿手改
-const VERSION = '5dbf7f1c';
+const VERSION = '3255eb29';
 const CACHE = 'xuanji-' + VERSION;
 const PRECACHE = [
     "/",
@@ -8,11 +8,11 @@ const PRECACHE = [
     "/assets/icon.c16b0e58.svg",
     "/assets/apple-touch-icon.f69e151e.png",
     "/assets/icon-192.b23fefed.png",
-    "/assets/config.baf220c8.js",
+    "/assets/config.189cca0b.js",
     "/assets/engine.2be248fa.js",
-    "/assets/moreui.ad6e11ee.js",
+    "/assets/moreui.609c27e7.js",
     "/assets/ui.350c6846.js",
-    "/assets/style.861a5164.css"
+    "/assets/style.8a9ab041.css"
 ];
 
 self.addEventListener('install', (e) => {
