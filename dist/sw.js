@@ -1,5 +1,5 @@
 // 由 scripts/build.mjs 生成，请勿手改
-const VERSION = 'fd4a6728';
+const VERSION = '5dbf7f1c';
 const CACHE = 'xuanji-' + VERSION;
 const PRECACHE = [
     "/",
@@ -11,8 +11,8 @@ const PRECACHE = [
     "/assets/config.baf220c8.js",
     "/assets/engine.2be248fa.js",
     "/assets/moreui.ad6e11ee.js",
-    "/assets/ui.665de26c.js",
-    "/assets/style.8e1389a4.css"
+    "/assets/ui.350c6846.js",
+    "/assets/style.861a5164.css"
 ];
 
 self.addEventListener('install', (e) => {

@@ -53,6 +53,7 @@ assert('起名评估带入了时辰', nameForm.querySelector('[name=hour]').valu
 
 console.log('== 更多页的模块也带入 ==');
 await clickTab('more');
+[...d.querySelectorAll('#more-groups button')].find((b) => b.textContent === '命理测算').click();
 d.querySelector('#more-chips button[data-more=chenggu]').click();
 await wait(60);
 const chenggu = d.getElementById('more-form');

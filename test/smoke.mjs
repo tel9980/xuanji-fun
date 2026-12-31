@@ -35,7 +35,8 @@ assert('日期是今天时「回到今天」按钮隐藏', d.getElementById('alm
 assert('日期框默认填今天', /^\d{4}-\d{2}-\d{2}$/.test(d.getElementById('almanac-date').value));
 assert('小时选项 24 个', d.querySelectorAll('[data-form=bazi] select[name=hour] option').length === 25);
 assert('择日事项已填充', d.querySelectorAll('#zeri-task option').length >= 13);
-assert('更多页 chips 已生成（16 个模块）', d.querySelectorAll('#more-chips button').length === 16);
+assert('更多页分组已生成（3 组）', d.querySelectorAll('#more-groups button').length >= 3);
+assert('更多页当前组 chips 已生成（6 个模块）', d.querySelectorAll('#more-chips button').length === 6);
 assert('口径与出处已挂到页脚', /口径与出处/.test(d.querySelector('footer').innerHTML));
 
 const submit = async (form, boxId, prep) => {

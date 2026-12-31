@@ -724,9 +724,17 @@ function setTab(key, focus = false) {
 }
 
 // ---------- 更多模块 ----------
+// 16 个模块分三组；不在表里的模块会自动补进最后一组，以后加模块不会漏
+const MORE_GROUPS = [
+    { key: 'zhanbu', label: '起卦占卜', keys: ['liuyao', 'meihua', 'qimen', 'daliuren', 'xiaoliuren', 'tarot'] },
+    { key: 'mingli', label: '命理测算', keys: ['chenggu', 'match', 'trend', 'numerology', 'xuankong', 'fengshui'] },
+    { key: 'tools', label: '工具与其他', keys: ['mbti', 'verify', 'caliber', 'trace'] },
+];
+
 function initMore() {
     const list = window.XuanjiMore || [];
     const chips = $('#more-chips');
+    const groupsBox = $('#more-groups');
     const form = $('#more-form');
     const box = $('#out-more');
     if (!chips || !form) return;
@@ -742,28 +750,79 @@ function initMore() {
         if (mod.play) (mod.playKind === 'shake' ? initShake : initToss)(form, mod);
         box.innerHTML = '';
     };
-    // 常用模块自动靠前：按本机用过的次数排序，没用过的保持原顺序
-    const used = moreUse();
-    const ordered = list.slice().sort((a, b) => (used[b.key] || 0) - (used[a.key] || 0));
-    ordered.forEach((mod) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'chip';
-        b.dataset.more = mod.key;
-        b.textContent = mod.label;
-        b.setAttribute('aria-pressed', 'false');
-        b.addEventListener('click', () => select(mod));
-        chips.append(b);
+
+    list.forEach((m) => {
+        if (!MORE_GROUPS.some((g) => g.keys.includes(m.key))) MORE_GROUPS[MORE_GROUPS.length - 1].keys.push(m.key);
     });
+    const byKey = {};
+    list.forEach((m) => { byKey[m.key] = m; });
+    const used = moreUse();
+    let currentGroup = null;
+
+    // 画分组条 + 当前组的模块（组内常用的排前面，带一个小星标）
+    const draw = (gkey) => {
+        const g = MORE_GROUPS.find((x) => x.key === gkey) || MORE_GROUPS[0];
+        currentGroup = g.key;
+        if (groupsBox) {
+            groupsBox.innerHTML = '';
+            MORE_GROUPS.forEach((x) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'chip group';
+                b.textContent = x.label;
+                b.setAttribute('aria-pressed', String(x.key === g.key));
+                b.addEventListener('click', () => draw(x.key));
+                groupsBox.append(b);
+            });
+            if (Object.keys(used).length) {
+                const c = document.createElement('button');
+                c.type = 'button';
+                c.className = 'chip clear';
+                c.textContent = '清空常用';
+                c.title = '清掉本机记的常用次数（只影响排序）';
+                c.addEventListener('click', () => {
+                    lsSet(MORE_USE_KEY, '{}');
+                    Object.keys(used).forEach((k) => delete used[k]);
+                    draw(g.key);
+                });
+                groupsBox.append(c);
+            }
+        }
+        chips.innerHTML = '';
+        g.keys.slice().sort((a, b) => (used[b] || 0) - (used[a] || 0)).forEach((k) => {
+            const mod = byKey[k];
+            if (!mod) return;
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'chip';
+            b.dataset.more = mod.key;
+            b.textContent = mod.label;
+            b.setAttribute('aria-pressed', String(!!activeMore && activeMore.key === mod.key));
+            if (used[k]) { b.classList.add('used'); b.title = `用过 ${used[k]} 次`; }
+            b.addEventListener('click', () => select(mod));
+            chips.append(b);
+        });
+    };
+
     form.addEventListener('submit', (e) => {
         e.preventDefault();
         if (!activeMore) return;
         bumpMoreUse(activeMore.key);
+        used[activeMore.key] = (used[activeMore.key] || 0) + 1;
+        // 用过就当场标上星；第一次用还要把「清空常用」按钮补出来（顺带按次数重排）
+        const chipEl = chips.querySelector(`button[data-more="${activeMore.key}"]`);
+        if (groupsBox && !groupsBox.querySelector('.chip.clear')) draw(currentGroup);
+        else if (chipEl) { chipEl.classList.add('used'); chipEl.title = `用过 ${used[activeMore.key]} 次`; }
         run(form, box, activeMore.key, activeMore.render, true);
     });
-    if (ordered.length) {
+
+    if (list.length) {
         const wantMore = new URLSearchParams(location.search).get('more');
-        select(ordered.find((m) => m.key === wantMore) || ordered[0]);
+        const startMod = list.find((m) => m.key === wantMore)
+            || list.slice().sort((a, b) => (used[b.key] || 0) - (used[a.key] || 0))[0];
+        const g = MORE_GROUPS.find((x) => x.keys.includes(startMod.key)) || MORE_GROUPS[0];
+        draw(g.key);
+        select(startMod);
     }
 }
 

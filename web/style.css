@@ -97,6 +97,9 @@ details.more h3 { margin: 14px 0 8px; font-size: 14px; color: var(--ink); }
 .chip { background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; font-size: 13px; cursor: pointer; transition: .15s; }
 .chip:hover { color: var(--ink); border-color: #55506d; }
 .chip[aria-pressed="true"] { background: #332c3f; color: var(--gold); border-color: var(--gold); }
+.chip.group { font-weight: 600; padding: 5px 12px; font-size: 12.5px; }
+.chip.clear { background: transparent; border-style: dashed; font-size: 12px; color: var(--muted); }
+.chip.used::after { content: " ★"; color: var(--gold); font-size: 11px; }
 
 /* 结果工具条 */
 .toolbar { display: flex; gap: 8px; margin: -4px 0 14px; }
