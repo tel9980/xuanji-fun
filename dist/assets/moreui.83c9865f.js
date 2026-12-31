@@ -98,6 +98,16 @@
             key: 'liuyao',
             label: '六爻',
             hint: '摇六次硬币成一卦，看这件事的成与不成',
+            play:
+                '<div class="toss">' +
+                    '<div class="toss-coins" aria-hidden="true">' +
+                        '<span class="coin">?</span><span class="coin">?</span><span class="coin">?</span>' +
+                    '</div>' +
+                    '<div class="toss-side">' +
+                        '<button type="button" class="ghost" id="toss-btn">摇一摇（1/6）</button>' +
+                        '<div class="toss-out" id="toss-out">点一下摇一次，连摇六次成一卦</div>' +
+                    '</div>' +
+                '</div>',
             form:
                 '<div class="row">' +
                     '<label>起卦方式 <select name="mode">' +

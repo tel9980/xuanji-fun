@@ -682,15 +682,19 @@ function initMore() {
     const select = (mod) => {
         activeMore = mod;
         $$('#more-chips button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.more === mod.key)));
-        form.innerHTML = `${mod.hint ? `<p class="note">${esc(mod.hint)}</p>` : ''}${mod.caution ? `<p class="note caution">${esc(mod.caution)}</p>` : ''}${mod.form}
+        form.innerHTML = `${mod.play || ''}${mod.hint ? `<p class="note">${esc(mod.hint)}</p>` : ''}${mod.caution ? `<p class="note caution">${esc(mod.caution)}</p>` : ''}${mod.form}
             <div class="row"><button type="submit">算一下</button></div>`;
         form.dataset.form = mod.key;
         fillCitySelects(form);
         restoreForm(form);
         applyBirth(form);
+        if (mod.play) initToss(form);
         box.innerHTML = '';
     };
-    list.forEach((mod) => {
+    // 常用模块自动靠前：按本机用过的次数排序，没用过的保持原顺序
+    const used = moreUse();
+    const ordered = list.slice().sort((a, b) => (used[b.key] || 0) - (used[a.key] || 0));
+    ordered.forEach((mod) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'chip';
@@ -703,12 +707,68 @@ function initMore() {
     form.addEventListener('submit', (e) => {
         e.preventDefault();
         if (!activeMore) return;
+        bumpMoreUse(activeMore.key);
         run(form, box, activeMore.key, activeMore.render);
     });
-    if (list.length) {
+    if (ordered.length) {
         const wantMore = new URLSearchParams(location.search).get('more');
-        select(list.find((m) => m.key === wantMore) || list[0]);
+        select(ordered.find((m) => m.key === wantMore) || ordered[0]);
     }
+}
+
+// ---------- 更多模块：使用频次（常用靠前） ----------
+const MORE_USE_KEY = 'xuanji:moreUse';
+function moreUse() {
+    try { return JSON.parse(lsGet(MORE_USE_KEY) || '{}') || {}; } catch { return {}; }
+}
+function bumpMoreUse(key) {
+    const u = moreUse();
+    u[key] = (u[key] || 0) + 1;
+    lsSet(MORE_USE_KEY, JSON.stringify(u));
+}
+
+// ---------- 六爻：摇币动画（三枚 × 六次，背＝阳） ----------
+function initToss(form) {
+    const box = $('.toss', form);
+    if (!box) return;
+    const coins = $$('.coin', box);
+    const btn = $('#toss-btn', box);
+    const out = $('#toss-out', box);
+    const nums = form.querySelector('[name=nums]');
+    const coinField = form.querySelector('[name=coins]');
+    if (!btn || !nums) return;
+    const throws = [];
+    const draw = () => {
+        if (btn.disabled) return;
+        if (throws.length >= 6) { throws.length = 0; out.textContent = '点一下摇一次，连摇六次成一卦'; }
+        btn.disabled = true;
+        box.classList.add('shaking');
+        const faces = [0, 1, 2].map(() => (Math.random() < 0.5 ? '背' : '字'));
+        coins.forEach((c, i) => {
+            c.classList.remove('flip');
+            void c.offsetWidth;
+            c.style.animationDelay = `${i * 60}ms`;
+            c.classList.add('flip');
+        });
+        setTimeout(() => {
+            coins.forEach((c, i) => { c.textContent = faces[i]; c.classList.toggle('yang', faces[i] === '背'); });
+            box.classList.remove('shaking');
+            const k = faces.filter((f) => f === '背').length;
+            const value = [6, 8, 7, 9][k];
+            const name = ['老阴', '少阴', '少阳', '老阳'][k];
+            throws.push(faces.join(''));
+            nums.value = throws.map((t) => [6, 8, 7, 9][t.split('').filter((f) => f === '背').length]).join(',');
+            if (coinField) coinField.value = throws.join(' ');
+            out.innerHTML = `第 ${throws.length} 次：<b>${faces.join('')}</b> → ${value}（${name}）`
+                + (throws.length >= 6 ? '　六爻已成，出卦…' : '');
+            btn.disabled = false;
+            btn.textContent = throws.length >= 6 ? '重摇一卦' : `摇一摇（${throws.length + 1}/6）`;
+            if (throws.length >= 6) {
+                setTimeout(() => form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })), 500);
+            }
+        }, 520);
+    };
+    btn.addEventListener('click', draw);
 }
 
 // ---------- 主题 / 字号偏好（localStorage） ----------

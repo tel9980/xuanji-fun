@@ -99,7 +99,10 @@ async function evaluate(expression) {
         returnByValue: true,
         userGesture: true,
     });
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.text || '页面执行出错');
+    if (r.exceptionDetails) {
+        const d = (r.exceptionDetails.exception && r.exceptionDetails.exception.description) || r.exceptionDetails.text || '页面执行出错';
+        throw new Error(`${d} ← ${expression.slice(0, 90)}`);
+    }
     return r.result.value;
 }
 
@@ -107,12 +110,14 @@ async function evaluate(expression) {
 async function until(expression, timeout = 10000) {
     const deadline = Date.now() + timeout;
     let last;
+    let err;
     while (Date.now() < deadline) {
-        last = await evaluate(expression);
+        // 页面刚打开时可能还是 about:blank，表达式取不到元素会抛错，这里当成「还没好」继续等
+        try { last = await evaluate(expression); } catch (e) { err = e; last = ''; }
         if (last) return last;
         await sleep(200);
     }
-    throw new Error(`等待超时：${expression}`);
+    throw new Error(`等待超时：${expression}${err ? `（最后一次报错：${err.message}）` : ''}`);
 }
 
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -166,6 +171,15 @@ try {
     await evaluate(`document.querySelector('#more-form button[type=submit], #panel-more button[type=submit]').click()`);
     const tarotOut = await until(`(() => { const t = (document.getElementById('out-more') || {}).textContent || ''; return t && !t.includes('算着') ? t : ''; })()`, 15000);
     check('更多页点「塔罗」才加载对应模块并出牌', tarotOut.includes('牌') || tarotOut.includes('塔罗'), tarotOut.slice(0, 60));
+
+    // 7.5 六爻摇币：点六次，自动成卦并出结果
+    await evaluate(`document.querySelector('#more-chips button[data-more=liuyao]').click()`);
+    for (let i = 0; i < 6; i += 1) {
+        await evaluate(`document.querySelector('#toss-btn').click()`);
+        await sleep(700);
+    }
+    const tossOut = await until(`(() => { const t = (document.getElementById('out-more') || {}).textContent || ''; return t && !t.includes('算着') ? t : ''; })()`, 15000);
+    check('六爻摇币六次后自动出卦', tossOut.includes('本卦'), tossOut.slice(0, 60));
 
     // 8. 起名：懒加载 engine-name
     await evaluate(`document.querySelector('#tabs button[data-tab=name]').click()`);
