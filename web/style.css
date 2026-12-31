@@ -49,7 +49,7 @@ button.ghost { background: var(--card2); color: var(--muted); border: 1px solid 
 button[type=submit]:hover { filter: brightness(1.08); }
 .subtabs { display: flex; gap: 8px; margin-bottom: 12px; }
 .hidden { display: none !important; }
-.out { min-height: 80px; }
+.out { min-height: 80px; scroll-margin-top: 14px; }
 .error { background: var(--err-bg); border: 1px solid var(--err-line); color: var(--err-ink); padding: 14px 18px; border-radius: 12px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-bottom: 14px; }
 .card h2 { margin: 0 0 12px; font-size: 17px; color: var(--gold); font-weight: 600; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
@@ -223,3 +223,9 @@ button.ghost:hover { color: var(--ink); border-color: #55506d; }
 /* 共用出生信息提示（表单下方一行小字，可带一个「带入」按钮） */
 .birth-hint { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
 .birth-hint button { vertical-align: middle; }
+
+/* 手机端「存为图片」的预览层：长按保存 */
+.img-modal { position: fixed; inset: 0; z-index: 50; background: rgba(10, 9, 16, .86); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.img-modal-in { max-width: 100%; max-height: 100%; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.img-modal-in img { max-width: 100%; max-height: 72vh; border-radius: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, .5); }
+.img-modal-in .note { margin: 0; }

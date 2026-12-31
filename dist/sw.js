@@ -1,5 +1,5 @@
 // 由 scripts/build.mjs 生成，请勿手改
-const VERSION = '54a9cfdc';
+const VERSION = 'fd4a6728';
 const CACHE = 'xuanji-' + VERSION;
 const PRECACHE = [
     "/",
@@ -11,28 +11,8 @@ const PRECACHE = [
     "/assets/config.baf220c8.js",
     "/assets/engine.2be248fa.js",
     "/assets/moreui.ad6e11ee.js",
-    "/assets/ui.b8bec2ee.js",
-    "/assets/style.055b7ba7.css",
-    "/assets/engine-ziwei.1e67295a.js",
-    "/assets/namedata.642bca51.js",
-    "/assets/engine-zeri.b9919613.js",
-    "/assets/engine-name.28e91256.js",
-    "assets/more-liuyao.d8b2de72.js",
-    "assets/more-meihua.323d8a7a.js",
-    "assets/more-qimen.171fd68f.js",
-    "assets/more-daliuren.6edf0707.js",
-    "assets/more-tarot.1fba5abd.js",
-    "assets/more-chenggu.2779d5b8.js",
-    "assets/more-xiaoliuren.1d9f698a.js",
-    "assets/more-fengshui.757f9e32.js",
-    "assets/more-match.0136daef.js",
-    "assets/more-mbti.eebbd9f2.js",
-    "assets/more-trend.5d2481af.js",
-    "assets/more-numerology.c722cbd6.js",
-    "assets/more-xuankong.3e75672f.js",
-    "assets/more-verify.35664ddd.js",
-    "assets/more-caliber.1b15b8d7.js",
-    "assets/more-trace.bd0b54cb.js"
+    "/assets/ui.665de26c.js",
+    "/assets/style.8e1389a4.css"
 ];
 
 self.addEventListener('install', (e) => {

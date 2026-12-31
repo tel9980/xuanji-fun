@@ -246,8 +246,10 @@ const manifest = {
 };
 fs.writeFileSync(path.join(dist, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2));
 
-// Service Worker：预缓存首屏与全部带 hash 的资源，离线可开
-const precache = ['/', '/index.html', '/manifest.webmanifest', `/assets/${iconName}`, `/assets/${appleIcon.name}`, `/assets/${icon192.name}`, `/assets/${config.name}`, `/assets/${engine.name}`, `/assets/${moreUi.name}`, `/assets/${ui.name}`, `/assets/${css.name}`, `/assets/${ziwei.name}`, `/assets/${nameData.name}`, `/assets/${zeri.name}`, `/assets/${nameEngine.name}`, ...Object.values(moreAssets)];
+// Service Worker：预缓存只放首屏必需（约 500KB），装完即可离线打开首页；
+// 紫微 / 起名 / 择日 / 16 个更多模块这些懒加载包不预缓存，第一次用到时由 fetch 里的运行时缓存收下，
+// 免得首访就把 2MB 全下下来。
+const precache = ['/', '/index.html', '/manifest.webmanifest', `/assets/${iconName}`, `/assets/${appleIcon.name}`, `/assets/${icon192.name}`, `/assets/${config.name}`, `/assets/${engine.name}`, `/assets/${moreUi.name}`, `/assets/${ui.name}`, `/assets/${css.name}`];
 const sw = `// 由 scripts/build.mjs 生成，请勿手改
 const VERSION = '${version}';
 const CACHE = 'xuanji-' + VERSION;

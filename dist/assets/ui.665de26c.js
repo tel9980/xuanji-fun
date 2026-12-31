@@ -458,35 +458,72 @@ function wrapLines(ctx, text, maxWidth) {
     return out;
 }
 
-/** 把结果文字画成一张 PNG（纯 canvas，不引任何库）。 */
-function exportPng(text) {
+/** 手机浏览器（尤其微信内置）里 <a download> 常常没反应：把图摆出来让用户长按保存。 */
+function showImageOverlay(url) {
+    const wrap = document.createElement('div');
+    wrap.className = 'img-modal';
+    wrap.innerHTML = '<div class="img-modal-in"><img alt="结果图片"><p class="note">长按图片保存到相册</p><button type="button" class="ghost small">关闭</button></div>';
+    wrap.querySelector('img').src = url;
+    const close = () => { wrap.remove(); URL.revokeObjectURL(url); };
+    wrap.querySelector('button').addEventListener('click', close);
+    wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
+    document.body.append(wrap);
+}
+
+/** 把结果文字画成一张 PNG（纯 canvas，不引任何库）。返回 'download' | 'preview' | false。 */
+function exportPng(text, title) {
     const W = 900, PAD = 48, LH = 40, FS = 22, FONT = `${FS}px system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
     const measure = document.createElement('canvas').getContext('2d');
     measure.font = FONT;
     const lines = wrapLines(measure, text, W - PAD * 2);
-    const H = PAD * 2 + lines.length * LH + 34;
+    // 超长结果（紫微大运之类）截断，免得画出一张几万像素高的图把浏览器拖死
+    const MAX_LINES = 90;
+    if (lines.length > MAX_LINES) {
+        lines.length = MAX_LINES;
+        lines.push('……（内容过长，图片只画前 ' + MAX_LINES + ' 行，完整结果请用「复制这段结果」）');
+    }
+    const HEAD = 64;                       // 标题行
+    const FOOT = 60;                       // 页脚（出处 + 网址 + 日期）
+    const H = PAD * 2 + HEAD + lines.length * LH + FOOT;
     const canvas = document.createElement('canvas');
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     const ctx = canvas.getContext('2d');
     ctx.scale(dpr, dpr);
     ctx.fillStyle = '#17161f'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#ece7dc'; ctx.font = FONT; ctx.textBaseline = 'top';
-    lines.forEach((l, i) => ctx.fillText(l, PAD, PAD + i * LH));
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#f2c14e'; ctx.font = 'bold 30px system-ui, sans-serif';
+    ctx.fillText(title || '玄机阁 · 娱乐版', PAD, PAD);
+    ctx.fillStyle = '#ece7dc'; ctx.font = FONT;
+    lines.forEach((l, i) => ctx.fillText(l, PAD, PAD + HEAD + i * LH));
     ctx.fillStyle = '#8f889c'; ctx.font = '15px system-ui, sans-serif';
-    ctx.fillText('玄机阁 · 娱乐版 · 本地确定性计算，仅供娱乐参考', PAD, H - 28);
+    const today = new Date();
+    const d = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    ctx.fillText(`玄机阁 · 娱乐版 · xj.1211.cc.cd · ${d}`, PAD, H - 40);
+    ctx.fillText('本地确定性计算，仅供娱乐参考', PAD, H - 20);
     return new Promise((resolve) => {
         canvas.toBlob((blob) => {
             if (!blob) { resolve(false); return; }
             const url = URL.createObjectURL(blob);
+            const touch = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+            if (touch) { showImageOverlay(url); resolve('preview'); return; }
             const a = document.createElement('a');
             a.href = url;
-            a.download = `玄机阁-${new Date().toISOString().slice(0, 10)}.png`;
+            a.download = `玄机阁-${d}.png`;
             document.body.append(a); a.click(); a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 4000);
-            resolve(true);
+            resolve('download');
         }, 'image/png');
     });
+}
+
+// 存图时图上的标题：当前看的是哪个模块
+function resultTitle() {
+    const panel = document.querySelector('.panel.active');
+    const chip = panel && panel.id === 'panel-more' ? panel.querySelector('#more-chips button[aria-pressed="true"]') : null;
+    if (chip) return '玄机阁 · ' + chip.textContent.trim();
+    const tab = document.querySelector('#tabs button.active');
+    return '玄机阁 · ' + (tab ? tab.textContent.trim() : '娱乐版');
 }
 
 function addToolbar(box) {
@@ -516,8 +553,8 @@ function addToolbar(box) {
     png.textContent = '存为图片';
     png.addEventListener('click', async () => {
         png.disabled = true;
-        const ok = await exportPng(text);
-        png.textContent = ok ? '已保存 ✓' : '保存失败';
+        const ok = await exportPng(text, resultTitle());
+        png.textContent = ok === 'preview' ? '长按图片保存' : ok ? '已保存 ✓' : '保存失败';
         setTimeout(() => { png.textContent = '存为图片'; png.disabled = false; }, 1800);
     });
     const link = document.createElement('button');
@@ -598,7 +635,19 @@ function pushHistory(act) {
 // ---------- 运行 ----------
 let activeMore = null;
 
-async function run(form, box, action, renderFn) {
+// 手机上结果卡常常落在屏外（表单 + 摇一摇区占满一屏），用户点完以为没反应。
+// 提交后若结果卡不在视口内，就把它滚到顶部；已经是可见的不动。
+function revealResult(box) {
+    if (!box || typeof box.scrollIntoView !== 'function') return; // jsdom 没有 scrollIntoView
+    const top = box.getBoundingClientRect().top;
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+    if (top > vh - 120) {
+        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        box.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    }
+}
+
+async function run(form, box, action, renderFn, reveal) {
     const act = action || form.dataset.form;
     const btn = form.querySelector('button[type=submit]');
     if (btn) btn.disabled = true;
@@ -619,6 +668,8 @@ async function run(form, box, action, renderFn) {
         if (bp) writeBirth(bp);
         syncUrl(form, act);
         pushHistory(act);
+        // 用户自己点的「算一下」才滚动；页面首次加载/URL 带入不滚
+        if (reveal) revealResult(box);
     } catch (e) {
         showError(box, { error: (e && e.message) || String(e) });
     } finally {
@@ -708,7 +759,7 @@ function initMore() {
         e.preventDefault();
         if (!activeMore) return;
         bumpMoreUse(activeMore.key);
-        run(form, box, activeMore.key, activeMore.render);
+        run(form, box, activeMore.key, activeMore.render, true);
     });
     if (ordered.length) {
         const wantMore = new URLSearchParams(location.search).get('more');
@@ -956,7 +1007,7 @@ async function init() {
         todayBtn.addEventListener('click', () => {
             almanacDate.value = today();
             syncTodayBtn();
-            run($('[data-form=almanac]'), $('#out-almanac'));
+            run($('[data-form=almanac]'), $('#out-almanac'), undefined, undefined, true);
         });
         syncTodayBtn();
     }
@@ -967,7 +1018,7 @@ async function init() {
             e.preventDefault();
             const action = form.dataset.form;
             const box = action.startsWith('name') ? $('#out-name') : $(`#out-${action}`);
-            run(form, box, action);
+            run(form, box, action, undefined, true);
         });
     });
 
