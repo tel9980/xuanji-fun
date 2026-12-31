@@ -688,7 +688,7 @@ function initMore() {
         fillCitySelects(form);
         restoreForm(form);
         applyBirth(form);
-        if (mod.play) (mod.playKind === 'shake' ? initShake : initToss)(form);
+        if (mod.play) (mod.playKind === 'shake' ? initShake : initToss)(form, mod);
         box.innerHTML = '';
     };
     // 常用模块自动靠前：按本机用过的次数排序，没用过的保持原顺序
@@ -769,44 +769,89 @@ function initToss(form) {
         }, 520);
     };
     btn.addEventListener('click', draw);
+    initMotionBtn(box, draw);
 }
 
-// ---------- 梅花易数：摇两个数（骰子式滚数，摇完按报数起卦） ----------
-function initShake(form) {
+// ---------- 摇数起卦：梅花两个数 / 小六壬三个数 / 奇门·大六壬摇时辰 ----------
+function initShake(form, mod) {
     const box = $('.toss', form);
     if (!box) return;
-    const nums = $$('.die', box);
+    const dice = $$('.die', box);
     const btn = $('#toss-btn', box);
     const out = $('#toss-out', box);
-    const n1 = form.querySelector('[name=num1]');
-    const n2 = form.querySelector('[name=num2]');
-    const mode = form.querySelector('[name=mode]');
-    if (!btn || !n1 || !n2) return;
+    const cfg = (mod && mod.shake) || {};
+    const hourSel = cfg.kind === 'hour' ? form.querySelector('[name=hour]') : null;
+    const dateInput = cfg.date ? form.querySelector('[name=date]') : null;
+    const fields = (cfg.fields || []).map((n) => form.querySelector(`[name=${n}]`)).filter(Boolean);
+    if (!btn || (!hourSel && !fields.length)) return;
     let busy = false;
+    const rnd = () => 1 + Math.floor(Math.random() * 99);
+    const hourOptions = () => (hourSel ? [...hourSel.options].filter((o) => o.value) : []);
     const roll = () => {
         if (busy) return;
         busy = true;
         btn.disabled = true;
         box.classList.add('shaking');
-        const rnd = () => 1 + Math.floor(Math.random() * 99);
-        const timer = setInterval(() => { nums.forEach((el) => { el.textContent = String(rnd()); }); }, 60);
+        const timer = setInterval(() => {
+            if (hourSel) {
+                const opts = hourOptions();
+                if (opts.length) dice[0].textContent = opts[Math.floor(Math.random() * opts.length)].textContent.trim().charAt(0);
+            } else {
+                dice.forEach((el) => { el.textContent = String(rnd()); });
+            }
+        }, 60);
         setTimeout(() => {
             clearInterval(timer);
-            const a = rnd();
-            const b = rnd();
-            nums[0].textContent = String(a);
-            nums[1].textContent = String(b);
             box.classList.remove('shaking');
-            if (mode) mode.value = 'number';
-            n1.value = a;
-            n2.value = b;
-            out.innerHTML = `摇得：<b>${a}</b> 与 <b>${b}</b>　按报数起卦，出卦…`;
+            if (hourSel) {
+                const opts = hourOptions();
+                const pick = opts[Math.floor(Math.random() * opts.length)];
+                hourSel.value = pick.value;
+                if (dateInput && !dateInput.value) dateInput.value = today();
+                dice[0].textContent = pick.textContent.trim().charAt(0);
+                out.innerHTML = `摇得：<b>${esc(pick.textContent.trim())}</b> 起局…`;
+            } else {
+                const vals = fields.map(rnd);
+                fields.forEach((f, i) => { f.value = vals[i]; });
+                dice.forEach((d, i) => { d.textContent = String(vals[i]); });
+                if (cfg.mode) { const m = form.querySelector('[name=mode]'); if (m) m.value = cfg.mode; }
+                out.innerHTML = `摇得：<b>${vals.join(' · ')}</b>　出卦…`;
+            }
             busy = false;
             btn.disabled = false;
             setTimeout(() => form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })), 400);
         }, 700);
     };
     btn.addEventListener('click', roll);
+    initMotionBtn(box, roll);
+}
+
+// ---------- 手机摇一摇（DeviceMotion；iOS 需在用户手势里申请权限） ----------
+function initMotionBtn(box, handler) {
+    const b = $('#motion-btn', box);
+    if (!b) return;
+    // 没有陀螺仪/加速度计的设备（桌面浏览器）不显示这个开关
+    const touch = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+    if (typeof DeviceMotionEvent === 'undefined' || !touch) { b.remove(); return; }
+    b.addEventListener('click', async () => {
+        if (b.dataset.on === '1') return;
+        let ok = true;
+        if (typeof DeviceMotionEvent.requestPermission === 'function') {
+            try { ok = (await DeviceMotionEvent.requestPermission()) === 'granted'; } catch { ok = false; }
+        }
+        if (!ok) { b.textContent = '这台设备不支持手机摇，点上面的按钮就行'; b.disabled = true; return; }
+        let last = 0;
+        window.addEventListener('devicemotion', (e) => {
+            const a = e.accelerationIncludingGravity || e.acceleration;
+            if (!a || a.x == null) return;
+            const mag = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
+            const t = Date.now();
+            if (mag > 22 && t - last > 1200) { last = t; handler(); }
+        });
+        b.dataset.on = '1';
+        b.textContent = '手机摇一摇：已开启，摇一下手机';
+        b.disabled = true;
+    });
 }
 
 // ---------- 主题 / 字号偏好（localStorage） ----------
@@ -858,7 +903,7 @@ async function init() {
     $$('select[name=hour]').forEach((sel) => {
         for (let h = 0; h < 24; h++) {
             const o = document.createElement('option'); o.value = h;
-            o.textContent = `${String(h).padStart(2, '0')}:00（${ZHI[(h + 1) % 12]}时）`;
+            o.textContent = `${String(h).padStart(2, '0')}:00（${ZHI[Math.floor(((h + 1) % 24) / 2)]}时）`;
             sel.append(o);
         }
     });

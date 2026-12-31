@@ -187,6 +187,18 @@ try {
     const mhOut = await until(`(() => { const t = (document.getElementById('out-more') || {}).textContent || ''; return t && !t.includes('算着') ? t : ''; })()`, 15000);
     check('梅花易数摇数后自动出卦', mhOut.includes('体卦'), mhOut.slice(0, 60));
 
+    // 7.7 小六壬摇三个数
+    await evaluate(`document.querySelector('#more-chips button[data-more=xiaoliuren]').click()`);
+    await evaluate(`document.querySelector('#toss-btn').click()`);
+    const xlrOut = await until(`(() => { const t = (document.getElementById('out-more') || {}).textContent || ''; return t && !t.includes('算着') ? t : ''; })()`, 15000);
+    check('小六壬摇数后自动起课', xlrOut.includes('掐指'), xlrOut.slice(0, 60));
+
+    // 7.8 奇门遁甲摇时辰（活时）
+    await evaluate(`document.querySelector('#more-chips button[data-more=qimen]').click()`);
+    await evaluate(`document.querySelector('#toss-btn').click()`);
+    const qmOut = await until(`(() => { const t = (document.getElementById('out-more') || {}).textContent || ''; return t && !t.includes('算着') ? t : ''; })()`, 15000);
+    check('奇门摇时辰后自动起局', qmOut.includes('奇门') || qmOut.includes('局'), qmOut.slice(0, 60));
+
     // 8. 起名：懒加载 engine-name
     await evaluate(`document.querySelector('#tabs button[data-tab=name]').click()`);
     await evaluate(`(() => { const i = document.querySelector('#panel-name form[data-form=nameAssess] input[name=givenName]'); if (i && !i.value) i.value = '清禾'; })()`);

@@ -6,9 +6,9 @@
 
     var ZHI = '子丑寅卯辰巳午未申酉戌亥';
 
-    // 时辰下拉：0–23 点，标注对应地支（与 web/ui.js 的 ZHI[(h+1)%12] 一致）。
+    // 时辰下拉：0–23 点，标注对应地支（与 engine/tables.js 的 hourToZhi 一致：0 点子时、1 点丑时…）。
     var HOUR_OPTIONS = Array.from({ length: 24 }, function (_, h) {
-        var label = String(h).padStart(2, '0') + ':00（' + ZHI[(h + 1) % 12] + '时）';
+        var label = String(h).padStart(2, '0') + ':00（' + ZHI[Math.floor(((h + 1) % 24) / 2)] + '时）';
         return '<option value="' + h + '">' + label + '</option>';
     }).join('');
     var HOUR_SELECT = '<option value="">（不指定）</option>' + HOUR_OPTIONS;
@@ -91,6 +91,18 @@
         return (arr || []).filter(function (x) { return x !== undefined && x !== null && x !== ''; }).join(sep || '、') || '—';
     }
 
+    /** 摇一摇区（六爻 / 梅花 / 小六壬 / 奇门 / 大六壬共用）。 */
+    function tossPlay(dice, tip, btnText) {
+        return '<div class="toss">' +
+            '<div class="toss-coins" aria-hidden="true">' + dice + '</div>' +
+            '<div class="toss-side">' +
+                '<button type="button" class="ghost" id="toss-btn">' + (btnText || '摇一摇') + '</button>' +
+                '<div class="toss-out" id="toss-out">' + tip + '</div>' +
+                '<button type="button" class="linkish" id="motion-btn">用手机摇：开启</button>' +
+            '</div>' +
+        '</div>';
+    }
+
     // ── 12 个模块 ────────────────────────────────────────────────────
     window.XuanjiMore = [
         // 1. 六爻
@@ -98,16 +110,8 @@
             key: 'liuyao',
             label: '六爻',
             hint: '摇六次硬币成一卦，看这件事的成与不成',
-            play:
-                '<div class="toss">' +
-                    '<div class="toss-coins" aria-hidden="true">' +
-                        '<span class="coin">?</span><span class="coin">?</span><span class="coin">?</span>' +
-                    '</div>' +
-                    '<div class="toss-side">' +
-                        '<button type="button" class="ghost" id="toss-btn">摇一摇（1/6）</button>' +
-                        '<div class="toss-out" id="toss-out">点一下摇一次，连摇六次成一卦</div>' +
-                    '</div>' +
-                '</div>',
+            play: tossPlay('<span class="coin">?</span><span class="coin">?</span><span class="coin">?</span>',
+                '点一下摇一次，连摇六次成一卦', '摇一摇（1/6）'),
             form:
                 '<div class="row">' +
                     '<label>起卦方式 <select name="mode">' +
@@ -208,17 +212,9 @@
             key: 'meihua',
             label: '梅花易数',
             hint: '按时间或两个数起卦，看体用生克断吉凶',
-            play:
-                '<div class="toss">' +
-                    '<div class="toss-coins" aria-hidden="true">' +
-                        '<span class="die">?</span><span class="die">?</span>' +
-                    '</div>' +
-                    '<div class="toss-side">' +
-                        '<button type="button" class="ghost" id="toss-btn">摇一摇</button>' +
-                        '<div class="toss-out" id="toss-out">摇出两个数，按这两个数起卦</div>' +
-                    '</div>' +
-                '</div>',
+            play: tossPlay('<span class="die">?</span><span class="die">?</span>', '摇出两个数，按这两个数起卦'),
             playKind: 'shake',
+            shake: { fields: ['num1', 'num2'], mode: 'number' },
             form:
                 '<div class="row">' +
                     '<label>起卦方式 <select name="mode">' +
@@ -282,6 +278,9 @@
             key: 'qimen',
             label: '奇门遁甲',
             hint: '按起局时辰排九宫，看值符值使与九宫吉凶',
+            play: tossPlay('<span class="die">?</span>', '摇一个时辰起局（活时法，不是真实时间）'),
+            playKind: 'shake',
+            shake: { kind: 'hour', date: true },
             form:
                 '<div class="row">' +
                     '<label>起局日期 <input type="date" name="date"></label>' +
@@ -343,6 +342,9 @@
             key: 'daliuren',
             label: '大六壬',
             hint: '按月将占时起天地盘，排四课看三传（实验性）',
+            play: tossPlay('<span class="die">?</span>', '摇一个时辰起课（活时法，不是真实时间）'),
+            playKind: 'shake',
+            shake: { kind: 'hour', date: true },
             form:
                 '<div class="row">' +
                     '<label>占测日期 <input type="date" name="date"></label>' +
@@ -481,6 +483,9 @@
             key: 'xiaoliuren',
             label: '小六壬',
             hint: '掐指一算：按月份日子时辰数到六个宫位，速断吉凶',
+            play: tossPlay('<span class="die">?</span><span class="die">?</span><span class="die">?</span>', '摇出三个数，按报数起课'),
+            playKind: 'shake',
+            shake: { fields: ['num1', 'num2', 'num3'], mode: 'number' },
             form:
                 '<div class="row">' +
                     '<label>起课方式 <select name="mode">' +
