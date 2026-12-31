@@ -124,6 +124,10 @@ button.ghost:hover { color: var(--ink); border-color: #55506d; }
   button[type=submit], button.ghost { flex: 1 1 auto; }
   .card { padding: 14px; }
   .big { font-size: 17px; }
+  /* 结果卡：标题与日期并成一行，首屏多露出两条内容 */
+  .card.lead h2 { display: inline; border: 0; padding: 0; margin: 0 8px 0 0; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .card.lead .big { display: inline; font-size: 15px; margin: 0; }
+  .card.lead ul.plain { margin-top: 10px; }
   .grid { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
   table { display: block; overflow-x: auto; white-space: nowrap; }
   .seal { width: 46px; height: 46px; font-size: 26px; border-radius: 12px; }

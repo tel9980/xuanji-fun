@@ -798,7 +798,25 @@ async function init() {
     const toggleBirth = () => nameForm.querySelector('.birth-extra').style.opacity = nameForm.querySelector('[name=withBirth]').checked ? '1' : '.45';
     nameForm.querySelector('[name=withBirth]').addEventListener('change', toggleBirth);
     toggleBirth();
-    $('#almanac-today').addEventListener('click', () => { $('#almanac-date').value = today(); run($('[data-form=almanac]'), $('#out-almanac')); });
+    // 「回到今天」只在日期不是今天时出现，省一个没用的按钮
+    const almanacDate = $('#almanac-date');
+    const todayBtn = $('#almanac-today');
+    const syncTodayBtn = () => {
+        if (!todayBtn || !almanacDate) return;
+        todayBtn.classList.toggle('hidden', almanacDate.value === today());
+    };
+    if (almanacDate) {
+        almanacDate.addEventListener('input', syncTodayBtn);
+        almanacDate.addEventListener('change', syncTodayBtn);
+    }
+    if (todayBtn) {
+        todayBtn.addEventListener('click', () => {
+            almanacDate.value = today();
+            syncTodayBtn();
+            run($('[data-form=almanac]'), $('#out-almanac'));
+        });
+        syncTodayBtn();
+    }
 
     $$('form[data-form]').forEach((form) => {
         if (form.dataset.form === '__more') return;
@@ -816,6 +834,7 @@ async function init() {
         restoreForm(f);
         applyBirth(f);
     });
+    syncTodayBtn(); // 恢复上次日期后再判断一次
     initMore();
 
     // 首次渲染黄历（若 URL 指定了别的 tab 则按 URL）
