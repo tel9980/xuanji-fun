@@ -688,7 +688,7 @@ function initMore() {
         fillCitySelects(form);
         restoreForm(form);
         applyBirth(form);
-        if (mod.play) initToss(form);
+        if (mod.play) (mod.playKind === 'shake' ? initShake : initToss)(form);
         box.innerHTML = '';
     };
     // 常用模块自动靠前：按本机用过的次数排序，没用过的保持原顺序
@@ -769,6 +769,44 @@ function initToss(form) {
         }, 520);
     };
     btn.addEventListener('click', draw);
+}
+
+// ---------- 梅花易数：摇两个数（骰子式滚数，摇完按报数起卦） ----------
+function initShake(form) {
+    const box = $('.toss', form);
+    if (!box) return;
+    const nums = $$('.die', box);
+    const btn = $('#toss-btn', box);
+    const out = $('#toss-out', box);
+    const n1 = form.querySelector('[name=num1]');
+    const n2 = form.querySelector('[name=num2]');
+    const mode = form.querySelector('[name=mode]');
+    if (!btn || !n1 || !n2) return;
+    let busy = false;
+    const roll = () => {
+        if (busy) return;
+        busy = true;
+        btn.disabled = true;
+        box.classList.add('shaking');
+        const rnd = () => 1 + Math.floor(Math.random() * 99);
+        const timer = setInterval(() => { nums.forEach((el) => { el.textContent = String(rnd()); }); }, 60);
+        setTimeout(() => {
+            clearInterval(timer);
+            const a = rnd();
+            const b = rnd();
+            nums[0].textContent = String(a);
+            nums[1].textContent = String(b);
+            box.classList.remove('shaking');
+            if (mode) mode.value = 'number';
+            n1.value = a;
+            n2.value = b;
+            out.innerHTML = `摇得：<b>${a}</b> 与 <b>${b}</b>　按报数起卦，出卦…`;
+            busy = false;
+            btn.disabled = false;
+            setTimeout(() => form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })), 400);
+        }, 700);
+    };
+    btn.addEventListener('click', roll);
 }
 
 // ---------- 主题 / 字号偏好（localStorage） ----------

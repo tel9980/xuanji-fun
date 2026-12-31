@@ -181,6 +181,12 @@ try {
     const tossOut = await until(`(() => { const t = (document.getElementById('out-more') || {}).textContent || ''; return t && !t.includes('算着') ? t : ''; })()`, 15000);
     check('六爻摇币六次后自动出卦', tossOut.includes('本卦'), tossOut.slice(0, 60));
 
+    // 7.6 梅花易数摇数：摇一次就按报数起卦
+    await evaluate(`document.querySelector('#more-chips button[data-more=meihua]').click()`);
+    await evaluate(`document.querySelector('#toss-btn').click()`);
+    const mhOut = await until(`(() => { const t = (document.getElementById('out-more') || {}).textContent || ''; return t && !t.includes('算着') ? t : ''; })()`, 15000);
+    check('梅花易数摇数后自动出卦', mhOut.includes('体卦'), mhOut.slice(0, 60));
+
     // 8. 起名：懒加载 engine-name
     await evaluate(`document.querySelector('#tabs button[data-tab=name]').click()`);
     await evaluate(`(() => { const i = document.querySelector('#panel-name form[data-form=nameAssess] input[name=givenName]'); if (i && !i.value) i.value = '清禾'; })()`);

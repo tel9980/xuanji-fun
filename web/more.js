@@ -208,6 +208,17 @@
             key: 'meihua',
             label: '梅花易数',
             hint: '按时间或两个数起卦，看体用生克断吉凶',
+            play:
+                '<div class="toss">' +
+                    '<div class="toss-coins" aria-hidden="true">' +
+                        '<span class="die">?</span><span class="die">?</span>' +
+                    '</div>' +
+                    '<div class="toss-side">' +
+                        '<button type="button" class="ghost" id="toss-btn">摇一摇</button>' +
+                        '<div class="toss-out" id="toss-out">摇出两个数，按这两个数起卦</div>' +
+                    '</div>' +
+                '</div>',
+            playKind: 'shake',
             form:
                 '<div class="row">' +
                     '<label>起卦方式 <select name="mode">' +
