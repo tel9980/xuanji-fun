@@ -288,14 +288,14 @@
                 var t = r.tiYong || {};
                 var ben = gua.ben || {};
                 var lines = [];
-                lines.push('本卦 <b>' + esc(ben.name) + '</b>（上' + esc(ben.upper) + '下' + esc(ben.lower) + '）：' + esc(ben.gist || ''));
-                lines.push('体卦（代表你自己）是' + esc(t.ti ? t.ti.name : '') + '，五行' + esc(t.ti ? t.ti.wuxing : '') +
-                    '；用卦（代表所问之事）是' + esc(t.yong ? t.yong.name : '') + '，五行' + esc(t.yong ? t.yong.wuxing : ''));
-                lines.push(esc(t.relation || '') + '：' + esc(t.text || ''));
-                if (gua.movingYao) lines.push('动爻在第 ' + esc(gua.movingYao) + ' 爻（' + esc(gua.movingWen || '') + '），所以有变卦');
-                if (gua.bian) lines.push('变卦 <b>' + esc(gua.bian.name) + '</b>：' + esc(gua.bian.gist || ''));
+                var REL = { '比和': '你和所问的事是同一股气，顺', '用生体': '外面的事来帮你（最顺）', '体克用': '主动权在你，费点力也能成', '体生用': '你出力多、回报慢', '用克体': '外力压着你（最不顺）' };
+                lines.push('这一卦叫「<b>' + esc(ben.name) + '</b>」（上' + esc(ben.upper) + '下' + esc(ben.lower) + '）——' + esc(String(ben.gist || '').replace(/[。；;]\s*$/, '')) + '。');
+                lines.push('你自己是「体」卦 <b>' + esc(t.ti ? t.ti.name : '') + '</b>（五行' + esc(t.ti ? t.ti.wuxing : '') + '），所问的事是「用」卦 <b>' + esc(t.yong ? t.yong.name : '') + '</b>（五行' + esc(t.yong ? t.yong.wuxing : '') + '）。');
+                lines.push('体用关系：<b>' + esc(t.relation || '') + '</b>' + (REL[t.relation] ? '（' + esc(REL[t.relation]) + '）' : '') + '——' + esc(t.text || ''));
+                if (gua.movingYao) lines.push('第 ' + esc(gua.movingYao) + ' 爻在动（' + esc(gua.movingWen || '') + '），所以这一卦会有变化。');
+                if (gua.bian) lines.push('变卦是「<b>' + esc(gua.bian.name) + '</b>」——' + esc(String(gua.bian.gist || '').replace(/[。；;]\s*$/, '')) + '。');
                 var body = U.leadCard('梅花易数 · 所问：' + (meta.question || '（未写）'),
-                    esc(t.level || '') + '（' + esc(t.relation || '') + '）', lines, r.disclaimer || '');
+                    esc(t.level || '') + '（' + esc(t.relation || '') + (REL[t.relation] ? '·' + esc(REL[t.relation]) : '') + '）', lines, r.disclaimer || '');
                 var detail = '';
                 detail += '<h3>三卦</h3>' + table(['卦', '名称', '上卦', '下卦', '一句话'], [
                     ['本卦', ben.name, ben.upper, ben.lower, ben.gist],
@@ -339,10 +339,12 @@
                 var xun = r.xun || {};
                 var hz = r.hazards || {};
                 var lines = [];
-                lines.push('节气：' + esc(ju.jq) + ' · ' + esc(ju.yuan) + '；日干支 ' + esc(meta.ganzhi ? meta.ganzhi.day : '') + '，时干支 ' + esc(meta.ganzhi ? meta.ganzhi.time : ''));
-                lines.push('值符星是 ' + esc(r.zhiFu) + '，值使门是 ' + esc(zhiShi.gate) + '（落在 ' + esc(zhiShi.palace) + ' 宫）');
-                lines.push('旬首 ' + esc(xun.name) + '（遁' + esc(xun.dunYi) + '，落 ' + esc(xun.palace) + ' 宫）；旬空：' + esc(list(r.kongWang)));
-                lines.push('需要注意的格局——击刑：' + esc(list(hz.jiXing)) + '；入墓：' + esc(list(hz.ruMu)) + '；门迫：' + esc(list(hz.menPo)));
+                var palDir = {};
+                Object.keys(r.palaces || {}).forEach(function (k) { palDir[r.palaces[k].palace] = r.palaces[k].direction; });
+                lines.push('这一局是「<b>' + (ju.yangDun ? '阳遁' : '阴遁') + ' ' + esc(ju.ju) + ' 局</b>」——节气' + esc(ju.jq) + '、' + esc(ju.yuan) + '，日干支 ' + esc(meta.ganzhi ? meta.ganzhi.day : '') + '，时干支 ' + esc(meta.ganzhi ? meta.ganzhi.time : '') + '。');
+                lines.push('领头的星（值符）是 <b>' + esc(r.zhiFu) + '</b>；领头的门（值使）是 <b>' + esc(zhiShi.gate) + '</b>，落在 ' + esc(zhiShi.palace) + ' 宫' + (palDir[zhiShi.palace] ? '（' + esc(palDir[zhiShi.palace]) + '）' : '') + '。');
+                lines.push('旬空（这两个地支这会儿是空的，事容易差一口气）：' + esc(list(r.kongWang)) + '；旬首 ' + esc(xun.name) + '（遁' + esc(xun.dunYi) + '，落 ' + esc(xun.palace) + ' 宫）。');
+                lines.push('要留意的方位：击刑 ' + esc(list(hz.jiXing)) + '；入墓 ' + esc(list(hz.ruMu)) + '；门迫 ' + esc(list(hz.menPo)) + '。（击刑＝别扭受阻，入墓＝事藏使不上劲，门迫＝门克宫、事被压）');
                 var body = U.leadCard('奇门遁甲', (ju.yangDun ? '阳遁 ' : '阴遁 ') + esc(ju.ju) + ' 局', lines,
                     (hz.note || r.disclaimer || '') + ' 起局时间：' + esc(meta.solar || ''));
 
@@ -400,10 +402,10 @@
                 var meta = r.meta || {};
                 var sc = r.sanChuan;
                 var lines = [];
-                lines.push('日干支：' + esc(meta.dayGanZhi) + '；占时：' + esc(meta.zhan) + '；月将：' + esc(meta.yuejiang) + '（月支 ' + esc(meta.monthZhi) + '）');
-                lines.push('四课：' + esc((r.four || []).map(function (c) { return (c.ben || '—') + (c.shang || '—'); }).join('  ')));
-                if (meta.method) lines.push('取传：' + esc(meta.method));
-                if (sc && sc.length) lines.push('三传（事情的开头、过程、结果）：' + esc(sc.join(' → ')));
+                lines.push('占的是「' + esc(meta.dayGanZhi) + ' 日、' + esc(meta.zhan) + ' 时」，月将 ' + esc(meta.yuejiang) + '（月支 ' + esc(meta.monthZhi) + '）。');
+                lines.push('四课＝把今天的日子和天盘对上号，排出的四组「下→上」：' + esc((r.four || []).map(function (c) { return (c.ben || '—') + '→' + (c.shang || '—'); }).join('、')));
+                if (meta.method) lines.push('取传用的是「' + esc(meta.method) + '」法（九宗门之一）。');
+                if (sc && sc.length) lines.push('三传＝事情<b>开头 → 过程 → 结果</b>：' + esc(sc.join(' → ')));
                 else lines.push('本盘未能推出三传（请核对日期与时辰）');
                 var body = U.leadCard('大六壬（实验性）',
                     sc && sc.length ? '三传：' + esc(sc.join(' → ')) : '四课无克，未出三传',
@@ -598,9 +600,11 @@
                 var unlucky = r.unluckyDirections || [];
                 var yf = r.yearlyFlying || {};
                 var lines = [];
-                lines.push('命卦属 <b>' + esc(g.group) + '</b>：' + esc(g.compatible || ''));
-                lines.push('四个吉方：' + esc(lucky.map(function (d) { return d.star + '·' + d.direction; }).join('、') || '—'));
-                lines.push('四个凶方：' + esc(unlucky.map(function (d) { return d.star + '·' + d.direction; }).join('、') || '—'));
+                var STAR = { '生气': '最旺', '延年': '和顺长久', '天医': '健康助力', '伏位': '平稳', '绝命': '最凶', '五鬼': '是非多', '六煞': '口舌桃花', '祸害': '小损耗' };
+                var starText = function (d) { return d.star + '·' + d.direction + (STAR[d.star] ? '（' + STAR[d.star] + '）' : ''); };
+                lines.push('你的命卦是「<b>' + esc(g.gua) + '</b>」，属 <b>' + esc(g.group) + '</b>——' + esc(g.compatible || '') + '。');
+                lines.push('四个吉方：' + esc(lucky.map(starText).join('、') || '—'));
+                lines.push('四个凶方：' + esc(unlucky.map(starText).join('、') || '—'));
                 if (yf.centerName) lines.push(esc(meta.fortuneYear) + ' 年流年飞星：' + esc(yf.centerName) + ' 入中宫');
                 var body = U.leadCard('风水 · 八宅命卦',
                     (meta.gender === 'female' ? '女' : '男') + '命 · 命卦「' + esc(g.gua) + '」（' + esc(g.group) + '）',
@@ -656,11 +660,24 @@
                 var good = rels.filter(function (x) { return x.tone === '吉'; });
                 var bad = rels.filter(function (x) { return x.tone === '凶'; });
                 var neutral = rels.filter(function (x) { return x.tone !== '吉' && x.tone !== '凶'; });
+                // 十神这类术语第一次出现就带上白话注解，避免读者卡在「正官」「七杀」上。
+                var SHISHEN = {
+                    '正官': '正官·管束与责任', '七杀': '七杀·压力与冲突', '偏官': '偏官·压力与冲突',
+                    '正财': '正财·稳定的伴侣或收入', '偏财': '偏财·异性缘与机会', '正印': '正印·照顾与庇护',
+                    '偏印': '偏印·思虑多', '食神': '食神·付出与才华', '伤官': '伤官·表达与顶撞',
+                    '比肩': '比肩·同辈与竞争', '劫财': '劫财·耗财与争夺',
+                };
+                var plainText = function (t) {
+                    return String(t || '').replace(/「(正官|七杀|偏官|正财|偏财|正印|偏印|食神|伤官|比肩|劫财)」/g, function (m, k) {
+                        return '「' + SHISHEN[k] + '」';
+                    });
+                };
                 var lines = [];
                 lines.push(esc(v.text || ''));
-                lines.push('共看出 ' + rels.length + ' 条关系：吉 ' + good.length + ' 条、中性 ' + neutral.length + ' 条、凶 ' + bad.length + ' 条');
-                if (good.length) lines.push('加分项：' + esc(list(good.map(function (x) { return x.kind + '·' + x.rel; }))));
-                if (bad.length) lines.push('需要磨合：' + esc(list(bad.map(function (x) { return x.kind + '·' + x.rel; }))));
+                lines.push('一共看了 ' + rels.length + ' 条关系：合 ' + good.length + ' 条、平 ' + neutral.length + ' 条、冲 ' + bad.length + ' 条。');
+                if (good.length) lines.push('合得来的地方：' + esc(good.slice(0, 3).map(function (x) { return plainText(x.text); }).join('；')));
+                if (bad.length) lines.push('要磨合的地方：' + esc(bad.slice(0, 3).map(function (x) { return plainText(x.text); }).join('；')));
+                lines.push('（「日主」＝八字里代表你自己的那个字；「纳音」＝出生年对应的五行叫法。）');
                 var body = U.leadCard('八字合盘', esc(v.verdict || ''), lines, (v.note || '') + ' ' + (r.disclaimer || ''));
 
                 var metaRows = Object.keys(meta).filter(function (k) {
@@ -750,12 +767,14 @@
                 var h = r.highlights || {};
                 var st = meta.strength || {};
                 var lines = [];
-                lines.push('日主 ' + esc(meta.dayMaster) + '，旺衰判为「' + esc(st.state) + '」' + (st.note ? '——' + esc(st.note) : ''));
+                lines.push('你是「<b>' + esc(meta.dayMaster) + '</b>」日主（八字里代表你自己的那个字）。');
+                lines.push('旺衰判为「<b>' + esc(st.state) + '</b>」' + (st.note ? '——' + esc(st.note) : ''));
                 if (meta.geju && typeof meta.geju === 'object') {
-                    lines.push('格局：' + esc(meta.geju.name || '') + (meta.geju.formed === false ? '（未成格）' : '') +
-                        (meta.geju.note ? '——' + esc(meta.geju.note) : ''));
+                    lines.push('格局：<b>' + esc(meta.geju.name || '') + '</b>' + (meta.geju.formed === false ? '（未成格）' : '') +
+                        (meta.geju.note ? '——' + esc(meta.geju.note) : '') +
+                        '（格局＝传统命理给八字结构起的名字，不影响上面的分数）');
                 } else if (meta.geju) {
-                    lines.push('格局：' + esc(meta.geju));
+                    lines.push('格局：<b>' + esc(meta.geju) + '</b>（格局＝传统命理给八字结构起的名字）');
                 }
                 if (h.suppressed) {
                     lines.push(esc(h.suppressed));
@@ -843,8 +862,9 @@
                 var meta = r.meta || {};
                 var pattern = r.pattern || {};
                 var lines = [];
-                lines.push('坐 <b>' + esc(meta.sitting) + '</b>，向 <b>' + esc(meta.facing) + '</b>（' + esc(meta.periodName) + '）');
+                lines.push('坐 <b>' + esc(meta.sitting) + '</b>，向 <b>' + esc(meta.facing) + '</b>（' + esc(meta.periodName) + '）。');
                 lines.push('格局：<b>' + esc(pattern.key || '—') + '</b>——' + esc(pattern.text || ''));
+                lines.push('三盘叠起来看（运盘＝时间，山盘＝人丁，向盘＝财）：中宫分别是 ' + esc((r.yunPan || {})['中']) + ' / ' + esc((r.shanPan || {})['中']) + ' / ' + esc((r.xiangPan || {})['中']) + '。');
                 if (meta.note) lines.push(esc(meta.note));
                 var body = U.leadCard('玄空飞星 · ' + esc(meta.year) + ' 年',
                     esc(pattern.key || '山向盘'), lines, r.disclaimer || '玄空飞星属民俗参考。');

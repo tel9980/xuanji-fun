@@ -135,6 +135,7 @@ if (Array.isArray(entries)) {
         'XuanjiMore 的 key 与 moreHandlers 完全一致（实际：' + keys.join(',') + '）');
 
     const byKey = new Map(entries.map((e) => [e.key, e]));
+    const rendered = {};
     for (const key of KEYS) {
         const entry = byKey.get(key);
         check(!!entry, `${key}: XuanjiMore 里有条目`);
@@ -168,9 +169,32 @@ if (Array.isArray(entries)) {
             check(typeof html === 'string' && html.trim().length > 0, `${key}: render 返回非空字符串`);
             check(typeof html === 'string' && html.includes('card'), `${key}: render 结果含 card 样式`);
             check(typeof html === 'string' && html.includes('details'), `${key}: render 结果含可折叠细节`);
+            if (typeof html === 'string') rendered[key] = html;
         } else {
             check(false, `${key}: 缺少 sample 结果或 render，无法验证`);
         }
+    }
+
+    // 大白话：这些术语第一次出现时必须带上白话注解，别让读者卡住。
+    console.log('== 大白话注解 ==');
+    const plainCases = [
+        ['meihua', '你自己是「体」卦', '体卦/用卦 用「你自己 / 所问的事」说明'],
+        ['meihua', '体用关系', '体用关系单独一行'],
+        ['qimen', '领头的星（值符）', '值符 带白话'],
+        ['qimen', '领头的门（值使）', '值使 带白话'],
+        ['qimen', '旬空', '旬空 带白话'],
+        ['daliuren', '四课＝把今天的日子和天盘对上号', '四课 带白话'],
+        ['daliuren', '三传＝事情', '三传 带白话'],
+        ['fengshui', '最旺', '吉星带白话（生气＝最旺）'],
+        ['fengshui', '最凶', '凶星带白话（绝命＝最凶）'],
+        ['match', '合得来的地方', '关系改写成「合得来/要磨合」'],
+        ['match', '日主」＝八字里代表你自己的那个字', '日主/纳音 术语表'],
+        ['trend', '日主（八字里代表你自己的那个字）', '日主 带白话'],
+        ['trend', '格局＝传统命理给八字结构起的名字', '格局 带白话'],
+        ['xuankong', '运盘＝时间，山盘＝人丁，向盘＝财', '三盘 带白话'],
+    ];
+    for (const [key, needle, label] of plainCases) {
+        check((rendered[key] || '').includes(needle), `${key}: ${label}`);
     }
 }
 
